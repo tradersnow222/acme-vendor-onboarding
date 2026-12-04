@@ -20,6 +20,7 @@ FIRST_MESSAGE_OVERRIDES = {
     "asana": {
         "business_owner": {"value": None, "raw_text": "", "from": "requester", "confirmed": False},
     },
+    "otter": {},
 }
 
 
@@ -49,7 +50,7 @@ class SampleIntakeTest(unittest.TestCase):
                 expected = sample["expected"]["intake"]["after_first_message"]
                 result = check_intake(first_message_fields(name), request_day(sample))
                 self.assertEqual({key: result[key] for key in expected}, expected)
-                self.assertEqual(result["complete"], name == "figma")
+                self.assertEqual(result["complete"], name in ("figma", "otter"))
 
     def test_cli_prints_result_for_sample(self):
         output = subprocess.run(

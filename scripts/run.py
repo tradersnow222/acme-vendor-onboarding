@@ -1,9 +1,9 @@
 import re
 import sys
 import tempfile
-from datetime import date, datetime
+from datetime import date
 
-from scripts.approvals import load_config, record_decision
+from scripts.approvals import load_config
 from scripts.check_pack import check_pack
 from scripts.followup import pick_followups
 from scripts.intake_check import check_intake
@@ -14,7 +14,7 @@ from scripts.status import ACTOR_TYPES, append_audit_row, audit_path, build_stat
 from scripts.ticket import create_ticket, ticket_path
 from scripts.write_back import write_ticket
 
-USAGE = "usage: make run SAMPLE=<zendesk|figma|asana>   e.g. make run SAMPLE=zendesk"
+USAGE = "usage: make run SAMPLE=<zendesk|figma|asana|otter>   e.g. make run SAMPLE=zendesk"
 NOT_BUILT = "not built yet"
 STEP_ACTORS = {
     1: "scripts.intake_check",
@@ -76,16 +76,13 @@ def run(name):
     routed = route_request(**inputs_from_sample(sample))
     step(6, "script", "Routing", format_result(request_id, routed), steps)
 
+    ticket["route"] = routed["route"]
     for role in routed["route"]:
         ticket["approvers"].setdefault(role, {"name": None, "decision": "waiting", "at": None, "conditions": []})
-    for reply in sample["approver_replies"]:
-        ticket["approvers"] = record_decision(
-            ticket["approvers"], reply["role"], reply["approver"], reply["decision"], reply["time"], reply["conditions"]
-        )
-    ticket["closed_at"] = sample["expected"]["status"]["decided_at"]
     write_ticket(ticket, request_id, tickets_dir)
+    named = sample["expected"]["routing"]["approvers"]
     step(7, "person", "Approvals",
-         "; ".join(f"{role} {a['name']} {a['decision']}" for role, a in ticket["approvers"].items()), steps)
+         "waiting on " + ", ".join(f"{role} {named[role]}" for role in routed["route"]), steps)
 
     runs_dir = tempfile.mkdtemp(prefix=f"{scratch_prefix()}-runs-")
     last_message_time = sample["messages"][-1]["time"]
@@ -99,16 +96,15 @@ def run(name):
             "timestamp_pt": last_message_time, "outcome": outcome,
             "est_cost": "0 tokens (dry run)" if actor_type == "model" else "~0", "data_label": "SYNTHESIZED",
         }, runs_dir)
-    for reply in sample["approver_replies"]:
-        append_audit_row(request_id, {
-            "step": "Approval", "actor_type": "person", "actor": reply["approver"],
-            "timestamp_pt": reply["time"], "outcome": reply["decision"], "data_label": "SYNTHESIZED",
-        }, runs_dir)
-    now = datetime.now().astimezone().isoformat(timespec="seconds")
-    status = build_status(ticket, read_audit(request_id, runs_dir), now)
+    status = build_status(ticket, read_audit(request_id, runs_dir), last_message_time)
     counts = ", ".join(f"{status['steps_by_actor_type'].get(t, 0)} {t}" for t in ACTOR_TYPES)
     print(f"8. [script] Status and audit: {status['decision']}, days open {status['days_open']}, "
           f"exceptions {status['exceptions']['total']}, steps {counts}; audit {audit_path(request_id, runs_dir)}")
+    dirs = f"--ticket {request_id} --tickets-dir {tickets_dir} --runs-dir {runs_dir}"
+    print(f"next: python3 -m scripts.record_approval {dirs} --role <{'|'.join(routed['route'])}> "
+          f'--name "<approver name>" --decision <approved|approved_with_conditions|rejected> '
+          f'--quote "<their exact words>"')
+    print(f"then: python3 -m scripts.ticket --close {request_id} --dir {tickets_dir} --runs-dir {runs_dir}")
 
 
 def main(argv):

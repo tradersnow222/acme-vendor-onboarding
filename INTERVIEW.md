@@ -237,7 +237,7 @@ Request opened **2026-10-11 10:37:41 PT**, closed **10:45:00 PT** (~7 minutes).
 | **Status generator** | Live | `scripts/status.py` reads ticket + audit, runs locally |
 | **Manager approvals in bot** | Live | Real humans in production; played by Matt in demo |
 | **Security approvals in bot** | Live | Real Security team in production; played by Matt in demo |
-| **Approvals in `make run`** | Mocked | Pre-set `approver_replies` in `data/samples/` |
+| **Approvals in `make run`** | Live | Stops waiting on the approvers; `scripts/record_approval.py` records each named person's words |
 
 </details>
 

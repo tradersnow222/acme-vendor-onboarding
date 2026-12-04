@@ -25,10 +25,14 @@ def load_config(path=None):
     return json.loads(Path(path).read_text())
 
 
-def record_decision(approvers, role, name, decision, at, conditions):
+def require_named_person(name):
     words = set(re.findall(r"[a-z]+", (name or "").lower()))
     if not words or words & BLOCKED_NAME_WORDS:
         raise ValueError(f"not a named person: {name!r}")
+
+
+def record_decision(approvers, role, name, decision, at, conditions):
+    require_named_person(name)
     if role not in approvers:
         raise ValueError(f"role {role!r} is not in the route")
     if decision not in TRANSITIONS:
