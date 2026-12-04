@@ -25,7 +25,7 @@ If either fails, stop and fix the setup before driving anything.
 ## Drive
 1. `make test` passes.
 2. For each sample, run `python3 -m scripts.run <sample>` (the same as `make run SAMPLE=<sample>`).
-3. `make eval` ends with `lifecycle check: 11 of 11 PASS`: real approve, real reject, review, and a gated exit.
+3. `make eval` ends with `lifecycle check: 14 of 14 PASS`: real approve, real reject, review, and a gated exit.
 4. Check that the lifecycle commands start. This prints nothing when all pass:
    `for m in request_approvals record_approval ticket stale_check digest vendor_record review offboard register; do python3 -m scripts.$m --help >/dev/null || echo "FAIL $m"; done`
 

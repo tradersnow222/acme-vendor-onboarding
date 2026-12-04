@@ -91,7 +91,7 @@ Only the business owner records the outcome, in their own words: `--decide conti
 
 `python3 -m scripts.register` lists every approved vendor that has not exited, with its tier, owner, next review date, and renewal date.
 
-`make eval` drives the samples through the whole lifecycle with the real scripts in a scratch folder. It covers a real approve, a real reject, reviews ending in continue and in exit, and an exit case that stays open until every proof and the sign-off are in. It ends with `lifecycle check: 11 of 11 PASS`.
+`make eval` drives the samples through the whole lifecycle with the real scripts in a scratch folder. It covers a real approve, a real reject, reviews ending in continue and in exit, and an exit case that stays open until every proof and the sign-off are in, even when access is added or a proof is replaced after signing. It ends with `lifecycle check: 14 of 14 PASS`.
 
 ## Offboarding
 

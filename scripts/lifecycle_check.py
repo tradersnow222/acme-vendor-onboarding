@@ -106,15 +106,53 @@ class Lifecycle:
         expect(refused == "VR-0001: not recorded: cannot close exit: no named sign-off", refused)
         return f"VR-0001 close refused with no proof, with item {last} missing, and with no sign-off"
 
+    def sign(self, case, at):
+        self.script("offboard", "VR-0001", "--sign", "--by", case["signer"], "--quote", case["quote"], "--at", at)
+
+    def exit_late_access(self):
+        case = load_sample("zendesk")["exit_case"]
+        late = case["late_access"]
+        self.sign(case, case["signed_at"])
+        self.script("vendor_record", "VR-0001", "--by", late["by"], "--at", late["at"], "--access", *late["access"])
+        shown = self.script("offboard", "VR-0001")
+        item = f"12. [ ] Revoke {' '.join(late['access'])}"
+        expect(shown[-2:] == [item, "sign-off: none"], f"late access did not reopen the checklist: {shown[-2:]}")
+        refused = self.script("offboard", "VR-0001", "--close", "--at", late["at"], ok=False)[0]
+        expect(refused == "VR-0001: not recorded: cannot close exit: no proof for item 12; no named sign-off", refused)
+        self.script("offboard", "VR-0001", "--done", "12", "--proof", late["proof"], "--by", case["proof_by"],
+                    "--at", late["proved_at"])
+        return "VR-0001 access recorded after sign-off added revoke item 12 and cleared the sign-off"
+
+    def exit_proof_replaced(self):
+        case = load_sample("zendesk")["exit_case"]
+        replaced = case["replaced_proof"]
+        self.sign(case, case["late_access"]["signed_at"])
+        shown = self.script("offboard", "VR-0001", "--done", str(replaced["item"]), "--proof", replaced["proof"],
+                            "--by", case["proof_by"], "--at", replaced["at"])
+        expect(shown[-1] == "sign-off: none", f"sign-off kept after proof changed: {shown[-1]}")
+        refused = self.script("offboard", "VR-0001", "--close", "--at", replaced["at"], ok=False)[0]
+        expect(refused == "VR-0001: not recorded: cannot close exit: no named sign-off", refused)
+        return f"VR-0001 proof on item {replaced['item']} replaced after sign-off cleared the sign-off"
+
     def exit_close(self):
         case = load_sample("zendesk")["exit_case"]
-        self.script("offboard", "VR-0001", "--sign", "--by", case["signer"], "--quote", case["quote"],
-                    "--at", case["signed_at"])
-        closed = self.script("offboard", "VR-0001", "--close", "--at", case["signed_at"])[0]
-        expect(closed.endswith(f"closed at {case['signed_at']}"), closed)
-        shown = self.script("status", "VR-0001", "--now", case["signed_at"])[-1]
-        expect(shown == f"exit: closed at {case['signed_at']} (adverse), signed by {case['signer']}", shown)
-        return f"VR-0001 signed by {case['signer']}"
+        at = case["final_signed_at"]
+        self.sign(case, at)
+        closed = self.script("offboard", "VR-0001", "--close", "--at", at)
+        expect(closed[0].endswith(f"closed at {at}"), closed[0])
+        expect(closed[-1] == f"sign-off: {case['signer']} at {at}", f"close reports an old sign-off: {closed[-1]}")
+        shown = self.script("status", "VR-0001", "--now", at)[-1]
+        expect(shown == f"exit: closed at {at} (adverse), signed by {case['signer']}", shown)
+        return f"VR-0001 signed again by {case['signer']} at {at}"
+
+    def access_after_exit(self):
+        case = load_sample("zendesk")["exit_case"]
+        late = case["late_access"]
+        refused = self.script("vendor_record", "VR-0001", "--by", late["by"], "--at", case["final_signed_at"],
+                              "--access", "api_key", "late sync token", ok=False)
+        want = f"VR-0001: not recorded: exit case closed at {case['final_signed_at']}; no new access can be recorded"
+        expect(refused == [want], f"access accepted after exit closed: {refused}")
+        return "VR-0001 new access refused once the exit is closed"
 
     def register(self):
         lines = self.sh("scripts.register", "--tickets-dir", f"{self.base}/tickets")
@@ -134,7 +172,10 @@ def checks(life):
         ("review exit", lambda: life.review("zendesk", 1)),
         ("exit checklist", life.exit_checklist),
         ("exit gate", life.exit_gate),
+        ("exit late access", life.exit_late_access),
+        ("exit proof replaced", life.exit_proof_replaced),
         ("exit closed", life.exit_close),
+        ("access after exit", life.access_after_exit),
         ("register", life.register),
     ]
 
