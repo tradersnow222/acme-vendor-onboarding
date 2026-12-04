@@ -41,6 +41,14 @@
       "Request the SOC 2 Type II report under NDA before day 30"
     ], "note": ""}
   ],
+  "vendor_record": {
+    "label": "SYNTHESIZED (Acme's access, evidence dates and contract terms are made up; the real SOC 2 report is under NDA)",
+    "by": "Priya Raman [SYNTHESIZED]",
+    "at": "2026-11-02T10:00:00-08:00",
+    "access": [["sso_app", "Zendesk SAML app in Acme Okta"], ["oauth_scope", "read"], ["oauth_scope", "write"], ["api_key", "acme-support-sync token"], ["integration", "Slack for Zendesk"]],
+    "evidence": [["SOC 2 Type II report", "2025-12-31", "2026-12-31"], ["Penetration test summary", "2026-03-15", "2027-03-15"]],
+    "contract": ["2027-01-31", "30"]
+  },
   "expected": {
     "intake": {
       "after_first_message": {

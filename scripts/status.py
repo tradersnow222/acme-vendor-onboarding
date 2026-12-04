@@ -136,6 +136,12 @@ def build_status(ticket, audit_rows, now):
     warning = condition_warning(ticket, now)
     if warning:
         status["condition_warning"] = warning
+    for key in ("access", "evidence", "contract"):
+        if ticket.get(key):
+            status[key] = ticket[key]
+    if ticket.get("evidence"):
+        today = datetime.fromisoformat(now).date().isoformat()
+        status["expired_evidence"] = [e["item"] for e in ticket["evidence"] if e["expires"] <= today]
     return status
 
 
@@ -173,6 +179,14 @@ def format_status(request_id, status):
     ]
     if status.get("condition_warning"):
         lines.append(f"warning: {status['condition_warning']}")
+    if status.get("access"):
+        lines.append("access: " + "; ".join(f"{a['kind']} {a['name']}" for a in status["access"]))
+    for e in status.get("evidence") or []:
+        expired = " (expired)" if e["item"] in status["expired_evidence"] else ""
+        lines.append(f"evidence: {e['item']} dated {e['dated']}, expires {e['expires']}{expired}")
+    if status.get("contract"):
+        c = status["contract"]
+        lines.append(f"contract: term ends {c['term_end']}, notice {c['notice_days']} days")
     return "\n".join(lines)
 
 
