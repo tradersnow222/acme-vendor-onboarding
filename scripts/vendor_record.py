@@ -36,11 +36,15 @@ def add_records(ticket, by, at, access=(), evidence=(), contract=None, subproces
     require_named_person(by)
     require_later_time(ticket, at)
     label = audit_data_label(load_config())
-    if contract or subprocessors:
+    if evidence or contract or subprocessors:
         owner = business_owner(ticket)
         if not same_person(by, owner):
+            if not contract and not subprocessors:
+                raise ValueError(f"only the business owner ({owner}) can record evidence")
             what = "contract term" if contract and not subprocessors else (
                 "sub-processor list" if subprocessors and not contract else "contract term or sub-processor list")
+            if evidence:
+                raise ValueError(f"only the business owner ({owner}) can record evidence or replace the {what}")
             raise ValueError(f"only the business owner ({owner}) can replace the {what}")
     rows = []
     seen = {(item["kind"], item["name"]) for item in ticket.get("access") or []}

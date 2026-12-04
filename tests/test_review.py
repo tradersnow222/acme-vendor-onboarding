@@ -164,6 +164,38 @@ class ReviewTest(unittest.TestCase):
                 if item["item"] == "SOC 2 Type II report"]
         self.assertEqual(len(same), 2)
 
+    def test_an_unauthorized_person_cannot_hide_expired_evidence(self):
+        ticket = read_ticket("VR-0001", self.tickets_dir)
+        ticket.pop("contract", None)
+        ticket.pop("subprocessors", None)
+        ticket["access"] = []
+        ticket["evidence"] = [item for item in ticket["evidence"] if item["item"] == "SOC 2 Type II report"]
+        write_ticket(ticket, "VR-0001", self.tickets_dir)
+        opened = self.cli("review", "--check", "--at", "2026-12-31T12:00:00-08:00")
+        self.assertEqual(opened.returncode, 0, opened.stdout + opened.stderr)
+        self.assertIn("evidence expired: SOC 2 Type II report on 2026-12-31", opened.stdout)
+        owner = self.sample["expected"]["intake"]["fields"]["business_owner"]["value"]
+        before_ticket = ticket_path("VR-0001", self.tickets_dir).read_bytes()
+        before_audit = audit_path("VR-0001", self.runs_dir).read_bytes()
+        refused = self.cli(
+            "vendor_record", "--by", "Mallory Jones", "--at", "2026-12-31T13:00:00-08:00",
+            "--evidence", "SOC 2 Type II report", "2026-12-30", "2099-12-31",
+        )
+        self.assertEqual(refused.returncode, 1)
+        self.assertEqual(refused.stdout, "VR-0001: not recorded: only the business owner "
+                         f"({owner}) can record evidence\n")
+        self.assertEqual(ticket_path("VR-0001", self.tickets_dir).read_bytes(), before_ticket)
+        self.assertEqual(audit_path("VR-0001", self.runs_dir).read_bytes(), before_audit)
+        decided = self.cli(
+            "review", "--decide", "continue", "--by", self.sample["vendor_record"]["by"],
+            "--quote", "The report is still expired.", "--at", "2026-12-31T12:30:00-08:00",
+        )
+        self.assertEqual(decided.returncode, 0, decided.stdout + decided.stderr)
+        again = self.cli("review", "--check", "--at", "2027-01-02T09:00:00-08:00")
+        self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+        self.assertIn("evidence expired: SOC 2 Type II report on 2026-12-31", again.stdout)
+        self.assertNotIn("no review due", again.stdout)
+
     def test_a_future_decision_does_not_push_the_next_review_out(self):
         self.assertEqual(self.check(self.first).returncode, 0)
         decided = self.decide(self.first, **{"--at": "2099-01-01T00:00:00-08:00"})
