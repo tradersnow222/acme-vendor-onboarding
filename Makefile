@@ -5,19 +5,21 @@ help:
 	@echo ""
 	@echo "  make help       - Show this help message"
 	@echo "  make setup      - Set up project structure"
-	@echo "  make validate SAMPLE=<zendesk|figma|asana> - Check the five intake fields"
+	@echo "  make validate SAMPLE=<zendesk|figma|asana|otter> - Check the five intake fields"
 	@echo "  make research TICKET=<id> - Dry run of the research agent launch"
-	@echo "  make route SAMPLE=<zendesk|figma|asana>    - Show who must approve"
+	@echo "  make route SAMPLE=<zendesk|figma|asana|otter>    - Show who must approve"
 	@echo "  make status TICKET=<id>   - Show request status"
 	@echo "  make audit TICKET=<id>    - Print runs/<id>/audit.csv"
 	@echo "  make clean      - Remove generated files"
-	@echo "  make run SAMPLE=<zendesk|figma|asana> - Trace one sample through every step"
+	@echo "  make run SAMPLE=<zendesk|figma|asana|otter> - Trace one sample up to its approvers, then print the record and close commands"
 	@echo ""
 	@echo "Approval commands (no make target; add --help for options):"
 	@echo "  python3 -m scripts.request_approvals --ticket <id> - Ask each approver on the route"
 	@echo "  python3 -m scripts.record_approval --ticket <id> --role <role> --name <name> --decision <decision> --quote <words>"
 	@echo "      - Record a decision a named person already gave in their own words"
 	@echo "  python3 -m scripts.ticket --close <id> - Close out a decided request"
+	@echo "  python3 -m scripts.vendor_record --ticket <id> --by <name> --access <kind> <name> --evidence <item> <dated> <expires> --contract <term_end> <notice_days>"
+	@echo "      - Record access granted, security evidence dates, and the contract term"
 	@echo "  python3 -m scripts.stale_check [--record] - List approvals due a nudge"
 	@echo "  python3 -m scripts.digest - Print the daily Ops digest"
 	@echo "  python3 -m scripts.tier --ticket <id> --answer <field>=<value> --oauth <scope> --privacy <text>"
@@ -30,7 +32,7 @@ setup:
 	@echo "✓ Project structure ready"
 
 validate:
-	@test -n "$(SAMPLE)" || { echo "usage: make validate SAMPLE=<zendesk|figma|asana>   e.g. make validate SAMPLE=zendesk" >&2; exit 2; }
+	@test -n "$(SAMPLE)" || { echo "usage: make validate SAMPLE=<zendesk|figma|asana|otter>   e.g. make validate SAMPLE=zendesk" >&2; exit 2; }
 	@python3 -m scripts.intake_check $(SAMPLE)
 
 research:
@@ -38,7 +40,7 @@ research:
 	@python3 -m scripts.launch_research --ticket $(TICKET)
 
 route:
-	@test -n "$(SAMPLE)" || { echo "usage: make route SAMPLE=<zendesk|figma|asana>   e.g. make route SAMPLE=zendesk" >&2; exit 2; }
+	@test -n "$(SAMPLE)" || { echo "usage: make route SAMPLE=<zendesk|figma|asana|otter>   e.g. make route SAMPLE=zendesk" >&2; exit 2; }
 	@python3 -m scripts.route $(SAMPLE)
 
 status:

@@ -66,6 +66,18 @@ python3 -m scripts.status --ticket VR-0002
 
 Use your approver's own name and words. The script only records a decision a named person already gave.
 
+`make run SAMPLE=<name>` traces a sample up to its approvers and stops there. It prints the `record_approval` and `ticket --close` commands for that run's scratch folders. Nothing is decided until a named person's words are recorded. `make run SAMPLE=otter` is the case Security rejects.
+
+Once a vendor is approved, record what it was given, its security evidence, and its contract term. Offboarding needs the access list to know what to revoke:
+
+```bash
+python3 -m scripts.vendor_record --ticket VR-0002 --by "Marcus Bell [SYNTHESIZED]" \
+  --access sso_app "Figma SAML app in Okta" --evidence "SOC 2 Type II report" 2026-06-30 2027-06-30 \
+  --contract 2027-01-24 30
+```
+
+Record an API key by its name, never the key itself.
+
 The sample decision times are 2026-10-09. A ticket created on a later day and closed at that sample time can show a negative days-open. The recorded decision is still `approved`.
 
 Tickets land in `tickets/`, packs in `packs/`, and the audit log at `runs/<id>/audit.csv`. See [DATA-HANDLING.md](DATA-HANDLING.md). The longer demo writeup is in [INTERVIEW.md](INTERVIEW.md).
