@@ -1,0 +1,76 @@
+{
+  "request_id": "VR-0004",
+  "case": "rejected_by_security",
+  "summary": "Rejected vendor. All five fields in the first message. An AI notetaker on customer calls touches customer data, so manager plus Security. The manager approves, Security rejects, so the request ends rejected.",
+  "data_labels": {
+    "vendor": "PUBLIC (real company; pack facts fetched from public pages on 2026-12-04 UTC; pilot cost is an ASSUMPTION)",
+    "people_messages_times_replies": "SYNTHESIZED",
+    "acme": "fictional"
+  },
+  "people": {
+    "requester": {"name": "Tom Weller [SYNTHESIZED]", "role": "Sales Enablement Manager"},
+    "manager": {"name": "Marisol Vega [SYNTHESIZED]", "role": "VP Sales"},
+    "security": {"name": "Lena Hoffmann [SYNTHESIZED]", "role": "Security & GRC Lead"}
+  },
+  "messages": [
+    {
+      "round": 0,
+      "from": "requester",
+      "time": "2026-12-03T16:20:00-08:00",
+      "text": "Hi Ops, we want a 90-day pilot of Otter.ai for the sales team, 10 seats on Business.\nVendor legal name: Otter.ai, Inc.\nWebsite: https://otter.ai\nTouches customer data: Yes. It joins our customer calls and records and transcribes them.\nBusiness owner: Tom Weller, Sales Enablement Manager\nTarget start date: 2026-12-14"
+    }
+  ],
+  "approver_replies": [
+    {"time": "2026-12-04T09:10:00-08:00", "approver": "Marisol Vega [SYNTHESIZED]", "role": "manager", "decision": "approved", "conditions": [], "note": "Approved for 10 sellers for 90 days."},
+    {"time": "2026-12-04T15:40:00-08:00", "approver": "Lena Hoffmann [SYNTHESIZED]", "role": "security", "decision": "rejected", "conditions": [], "note": "Rejected. Otter trains its own AI on recordings and transcripts, and SSO needs a 100-seat Enterprise plan. Not for customer calls."}
+  ],
+  "expected": {
+    "intake": {
+      "after_first_message": {"ask_for": [], "confirm": [], "fill_from_research": []},
+      "rounds_used": 0,
+      "complete": true,
+      "fields": {
+        "vendor_legal_name": {"value": "Otter.ai, Inc.", "raw_text": "Otter.ai, Inc.", "from": "requester", "confirmed": true},
+        "website": {"value": "https://otter.ai", "raw_text": "https://otter.ai", "from": "requester", "confirmed": true},
+        "touches_customer_data": {"value": true, "raw_text": "Yes. It joins our customer calls and records and transcribes them.", "from": "requester", "confirmed": true},
+        "business_owner": {"value": "Tom Weller [SYNTHESIZED], Sales Enablement Manager", "raw_text": "Tom Weller, Sales Enablement Manager", "from": "requester", "confirmed": true},
+        "target_start_date": {"value": "2026-12-14", "raw_text": "2026-12-14", "from": "requester", "confirmed": true}
+      },
+      "context": {"pilot_length_days": 90, "seats_requested": 10, "use_case": "Record and transcribe sales calls with customers [SYNTHESIZED]"}
+    },
+    "pack": {
+      "rows": [
+        {"id": "R1", "item": "Legal entity", "value": "Otter.ai, Inc., registered in Delaware, at 800 W El Camino Real, Suite 170, Mountain View, CA 94040.", "source_urls": ["https://otter.ai/privacy-policy", "https://otter.ai/terms-of-service"], "checked_date": "2026-12-04", "status": "found", "label": "PUBLIC"},
+        {"id": "R2", "item": "What it does", "value": "AI meeting notetaker. Joins Zoom, MS Teams and Google Meet to record, transcribe and summarize meetings. Sold per user per month.", "source_urls": ["https://otter.ai/pricing"], "checked_date": "2026-12-04", "status": "found", "label": "PUBLIC"},
+        {"id": "R3", "item": "Data it would touch", "value": "Audio recordings, transcripts and meeting content, which may hold personal information of third parties. For Acme: recordings and transcripts of sales calls with customers. The DPA in the Terms makes the customer the controller and Otter.ai the processor.", "source_urls": ["https://otter.ai/privacy-policy", "https://otter.ai/terms-of-service"], "checked_date": "2026-12-04", "status": "found", "label": "PUBLIC"},
+        {"id": "R4", "item": "Certifications / trust page", "value": "Security page lists SOC 2 Type 2, GDPR, CCPA, HIPAA compliance, VPAT and server-side encryption. Pricing page lists TLS encryption and AES-256 for real-time content.", "source_urls": ["https://otter.ai/security", "https://otter.ai/pricing"], "checked_date": "2026-12-04", "status": "found", "label": "PUBLIC"},
+        {"id": "R5", "item": "Audit report access", "value": "not found (no public page says how to get the SOC 2 Type 2 report; a person must request it)", "source_urls": ["https://otter.ai/security"], "checked_date": "2026-12-04", "status": "not_found", "label": "PUBLIC"},
+        {"id": "R6", "item": "Sub-processors", "value": "Public list effective March 31, 2026: AWS for core infrastructure and customer data storage (US), plus Google Cloud Platform, Crusoe, Anthropic, OpenAI, Research Transcriptions (annotates training and evaluation data), Zendesk, Intercom, Crescendo (US, Philippines, Honduras), WorkOS, Stripe and others. The customer may object to a new sub-processor on reasonable grounds.", "source_urls": ["https://otter.ai/subprocessors", "https://otter.ai/terms-of-service"], "checked_date": "2026-12-04", "status": "found", "label": "PUBLIC"},
+        {"id": "R7", "item": "Data residency", "value": "not found (no data residency choice on the public pages checked)", "source_urls": ["https://otter.ai/pricing", "https://otter.ai/subprocessors"], "checked_date": "2026-12-04", "status": "not_found", "label": "PUBLIC"},
+        {"id": "R8", "item": "SSO / MFA", "value": "Two-factor authentication by authenticator app on every plan. SSO and SCIM only on Enterprise, with a minimum 100-user license.", "source_urls": ["https://otter.ai/pricing"], "checked_date": "2026-12-04", "status": "found", "label": "PUBLIC"},
+        {"id": "R9", "item": "DPA / breach notice", "value": "The DPA is Appendix 1 of the Terms of Service with Otter.ai, Inc. Otter notifies the customer without undue delay after becoming aware of a Personal Data Breach; no fixed number of hours. On termination it returns or securely destroys Customer Personal Data on request.", "source_urls": ["https://otter.ai/terms-of-service"], "checked_date": "2026-12-04", "status": "found", "label": "PUBLIC"},
+        {"id": "R10a", "item": "Public pricing", "value": "Per user per month, monthly billing: Basic free, Pro $16.99, Business $30. Annual billing: Pro $8.33, Business $19.99. Enterprise is custom pricing (\"Schedule a demo\"). The page also showed a time-limited promotion, not used here.", "source_urls": ["https://otter.ai/pricing"], "checked_date": "2026-12-04", "status": "found", "label": "PUBLIC"},
+        {"id": "R10b", "item": "Estimated 90-day pilot cost", "value": "10 seats x $30 x 3 months on Business monthly billing: about $900. SSO needs Enterprise with a 100-user minimum, which has no public price.", "source_urls": ["https://otter.ai/pricing"], "checked_date": "2026-12-04", "status": "found", "label": "ASSUMPTION"},
+        {"id": "R11", "item": "AI use of customer data (optional)", "value": "The privacy policy says Otter.ai trains its proprietary AI on de-identified audio recordings and on transcriptions, which may contain personal information. Data labeling providers annotate data to build training and evaluation data. Sub-processors Anthropic and OpenAI do not train on customer data.", "source_urls": ["https://otter.ai/privacy-policy", "https://otter.ai/subprocessors"], "checked_date": "2026-12-04", "status": "found", "label": "PUBLIC"}
+      ],
+      "check": {"complete": true, "rows": 12, "not_found": 2, "must_haves_filled": ["R1", "R3", "R4", "R10"], "every_row_has_url": true, "r3_shows_personal_data": true, "matches_intake_customer_data": true},
+      "summary_for_approvers": "Otter.ai, Inc. sells an AI notetaker. For this pilot it would record and transcribe Acme sales calls with customers, so Security must review. It lists SOC 2 Type 2 (no public path to the report), a public sub-processor list and a DPA in its Terms. Two things to decide: (1) Otter trains its own AI on de-identified recordings and transcripts, and (2) SSO needs Enterprise with a 100-user minimum. Estimated cost for 10 seats for 90 days on Business monthly is about $900."
+    },
+    "routing": {
+      "gate_checks": {"intake_complete": true, "pack_complete": true, "business_owner_is_named_person": true},
+      "route": ["manager", "security"],
+      "approvers": {"manager": "Marisol Vega [SYNTHESIZED]", "security": "Lena Hoffmann [SYNTHESIZED]"},
+      "reason": "Otter would record and transcribe calls with Acme customers (pack R3), so policy sends it to Security as well as the manager."
+    },
+    "status": {
+      "decision": "rejected",
+      "decided_at": "2026-12-04T15:40:00-08:00",
+      "rejected_by": [
+        {"name": "Lena Hoffmann [SYNTHESIZED]", "role": "security", "at": "2026-12-04T15:40:00-08:00"}
+      ],
+      "nudges": [],
+      "days_open": 1.0,
+      "exceptions": {"missing_intake_fields": 0, "not_found_pack_rows": 2, "rejections": 1, "total": 3}
+    }
+  }
+}

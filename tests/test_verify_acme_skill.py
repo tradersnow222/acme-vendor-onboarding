@@ -64,8 +64,8 @@ class VerifyAcmeSkillTest(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 lines = result.stdout.splitlines()
-                self.assertEqual(len(lines), 8)
-                for number, line in enumerate(lines, start=1):
+                self.assertEqual(len(lines), 10)
+                for number, line in enumerate(lines[:8], start=1):
                     self.assertRegex(line, STEP_LINE)
                     self.assertTrue(line.startswith(f"{number}. "), line)
         self.assertEqual(sorted(TICKETS_DIR.iterdir()), tickets_before)

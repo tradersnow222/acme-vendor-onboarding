@@ -9,12 +9,13 @@ EXPECTED = {
     "zendesk": {"request_id": "VR-0001", "route": ["manager", "security"], "days_open": 1.1},
     "figma": {"request_id": "VR-0002", "route": ["manager"], "days_open": 0.2},
     "asana": {"request_id": "VR-0003", "route": ["manager"], "days_open": 0.9},
+    "otter": {"request_id": "VR-0004", "route": ["manager", "security"], "days_open": 1.0},
 }
 
 
 class SamplesTest(unittest.TestCase):
     def test_lists_all_samples(self):
-        self.assertEqual(list_samples(), ["zendesk", "figma", "asana"])
+        self.assertEqual(list_samples(), ["zendesk", "figma", "asana", "otter"])
 
     def test_loads_each_sample_by_short_name_and_id(self):
         for name, want in EXPECTED.items():
@@ -43,7 +44,7 @@ class SamplesTest(unittest.TestCase):
                 )
                 self.assertEqual(route_request(**inputs_from_sample(sample))["route"], sample["expected"]["routing"]["route"])
 
-        for name in ("figma", "asana"):
+        for name in ("figma", "asana", "otter"):
             with self.subTest(sample=name, check="fetch log"):
                 sample = load_sample(name)
                 rows = sample["expected"]["pack"]["rows"]

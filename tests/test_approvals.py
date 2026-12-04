@@ -26,7 +26,7 @@ def zendesk_security_card_sent_at():
 
 class ReplaySamplesTest(unittest.TestCase):
     def test_each_sample_ends_at_expected_decision(self):
-        want = {"zendesk": "approved_with_conditions", "figma": "approved", "asana": "approved"}
+        want = {"zendesk": "approved_with_conditions", "figma": "approved", "asana": "approved", "otter": "rejected"}
         self.assertEqual(sorted(list_samples()), sorted(want))
         for name, decision in want.items():
             with self.subTest(sample=name):
