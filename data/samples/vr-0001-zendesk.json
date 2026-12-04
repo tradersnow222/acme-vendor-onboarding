@@ -85,7 +85,17 @@
       "Cancel the renewal",
       "Rotate every credential the vendor could reach",
       "Review logs for data the vendor took"
-    ]
+    ],
+    "late_access": {
+      "access": ["integration", "Zendesk app for Salesforce"],
+      "by": "Priya Raman [SYNTHESIZED]",
+      "at": "2027-01-22T16:40:00-08:00",
+      "proof": "Salesforce installed packages 2027-01-22: Zendesk app removed",
+      "proved_at": "2027-01-22T17:00:00-08:00",
+      "signed_at": "2027-01-22T17:10:00-08:00"
+    },
+    "replaced_proof": {"item": 6, "proof": "Zendesk letter 2027-01-23: sandbox data deleted too", "at": "2027-01-23T09:00:00-08:00"},
+    "final_signed_at": "2027-01-23T09:30:00-08:00"
   },
   "expected": {
     "intake": {

@@ -98,6 +98,76 @@ class OffboardTest(unittest.TestCase):
         self.assertIn(f"exit: closed at {self.case['signed_at']} (adverse), signed by {self.case['signer']}",
                       format_status("VR-0001", build_status(ticket, rows, self.case["signed_at"])).splitlines())
 
+    def prove_all_and_sign(self):
+        self.open_case()
+        for number in range(1, len(self.case["proofs"]) + 1):
+            self.done(number)
+        self.assertEqual(self.sign().returncode, 0)
+
+    def add_late_access(self):
+        late = self.case["late_access"]
+        return self.cli("vendor_record", "--by", late["by"], "--at", late["at"], "--access", *late["access"])
+
+    def test_access_recorded_during_exit_adds_revoke_item_and_clears_sign_off(self):
+        self.prove_all_and_sign()
+        late = self.case["late_access"]
+        added = self.add_late_access()
+        self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
+        self.assertEqual(added.stdout.splitlines(), [
+            "VR-0001: access granted integration: Zendesk app for Salesforce",
+            "VR-0001: exit checklist item 12 added: Revoke integration Zendesk app for Salesforce; "
+            f"sign-off by {self.case['signer']} cleared",
+        ])
+        shown = self.offboard().stdout.splitlines()
+        self.assertEqual(shown[-2:], ["12. [ ] Revoke integration Zendesk app for Salesforce", "sign-off: none"])
+        self.assertEqual(self.close().stdout, "VR-0001: not recorded: cannot close exit: no proof for item 12; "
+                                              "no named sign-off\n")
+        self.offboard("--done", "12", "--proof", late["proof"], "--by", self.case["proof_by"],
+                      "--at", late["proved_at"])
+        self.assertEqual(self.close().stdout, "VR-0001: not recorded: cannot close exit: no named sign-off\n")
+        self.offboard("--sign", "--by", self.case["signer"], "--quote", self.case["quote"], "--at", late["signed_at"])
+        closed = self.offboard("--close", "--at", late["signed_at"])
+        self.assertEqual(closed.returncode, 0, closed.stdout)
+        self.assertEqual(closed.stdout.splitlines()[-1], f"sign-off: {self.case['signer']} at {late['signed_at']}")
+        self.assertEqual([r["step"] for r in read_audit("VR-0001", self.runs_dir)[-5:]],
+                         ["Access granted", "Exit checklist", "Exit item", "Exit sign-off", "Exit closed"])
+
+    def test_access_is_refused_after_exit_closes(self):
+        self.prove_all_and_sign()
+        self.assertEqual(self.close().returncode, 0)
+        ticket_bytes = ticket_path("VR-0001", self.tickets_dir).read_bytes()
+        refused = self.add_late_access()
+        self.assertEqual(refused.returncode, 1)
+        self.assertEqual(refused.stdout, f"VR-0001: not recorded: exit case closed at {self.case['signed_at']}; "
+                                         "no new access can be recorded\n")
+        self.assertEqual(ticket_path("VR-0001", self.tickets_dir).read_bytes(), ticket_bytes)
+
+    def test_proof_changed_after_sign_off_needs_a_new_sign_off(self):
+        self.prove_all_and_sign()
+        replaced = self.case["replaced_proof"]
+        changed = self.offboard("--done", str(replaced["item"]), "--proof", replaced["proof"],
+                                "--by", self.case["proof_by"], "--at", replaced["at"])
+        self.assertEqual(changed.returncode, 0, changed.stdout)
+        self.assertEqual(changed.stdout.splitlines()[-1], "sign-off: none")
+        self.assertTrue(read_audit("VR-0001", self.runs_dir)[-1]["outcome"].endswith(
+            f"{replaced['proof']}; sign-off by {self.case['signer']} cleared"))
+        self.assertEqual(self.close().stdout, "VR-0001: not recorded: cannot close exit: no named sign-off\n")
+        self.offboard("--sign", "--by", self.case["signer"], "--quote", self.case["quote"],
+                      "--at", self.case["final_signed_at"])
+        closed = self.offboard("--close", "--at", self.case["final_signed_at"])
+        self.assertEqual(closed.returncode, 0, closed.stdout)
+        self.assertEqual(closed.stdout.splitlines()[-1],
+                         f"sign-off: {self.case['signer']} at {self.case['final_signed_at']}")
+        self.assertIn(f'"{replaced["proof"]}"', closed.stdout)
+
+    def test_close_refuses_a_sign_off_over_a_different_checklist(self):
+        self.prove_all_and_sign()
+        ticket = read_ticket("VR-0001", self.tickets_dir)
+        ticket["exit"]["items"][0]["proof"] = "edited by hand"
+        write_ticket(ticket, "VR-0001", self.tickets_dir)
+        self.assertEqual(self.close().stdout, "VR-0001: not recorded: cannot close exit: checklist changed after "
+                                              f"the sign-off by {self.case['signer']}; sign again\n")
+
     def test_status_counts_open_items(self):
         self.open_case()
         self.done(1)

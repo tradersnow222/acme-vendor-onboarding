@@ -4,6 +4,7 @@ import sys
 from datetime import date, datetime
 
 from scripts.approvals import require_named_person
+from scripts.offboard import add_revoke_item
 from scripts.record_approval import has_offset
 from scripts.sensitive import SensitiveDataError
 from scripts.status import RUNS_DIR, append_audit_row
@@ -43,6 +44,9 @@ def add_records(ticket, by, at, access=(), evidence=(), contract=None):
                 raise ValueError("record the API key's name, never the key itself")
             ticket.setdefault("access", []).append({"kind": kind, "name": name, "granted_at": at, "by": by})
             rows.append(("Access granted", f"{kind}: {name}"))
+            added = add_revoke_item(ticket, ticket["access"][-1])
+            if added:
+                rows.append(("Exit checklist", added))
     for item, dated, expires in evidence:
         if not item.strip():
             raise ValueError("evidence needs a name")

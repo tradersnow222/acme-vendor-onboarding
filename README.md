@@ -80,7 +80,7 @@ Record an API key by its name, never the key itself.
 
 ## Offboarding
 
-`python3 -m scripts.offboard --ticket <id> --open --reason normal|adverse --by <name>` opens an exit case on an approved vendor. The checklist has one revoke item per recorded access entry, data return or deletion, and the contract notice. `lifecycle.offboarding_by_tier` in the config adds items by tier, and `offboarding_adverse` adds items for an adverse exit. Each item needs `--done <n> --proof <where the proof is>` from a named person. After that, a named person signs with `--sign --quote <their words>`. `--close` refuses until every item has proof and the sign-off is in. The bot never signs.
+`python3 -m scripts.offboard --ticket <id> --open --reason normal|adverse --by <name>` opens an exit case on an approved vendor. The checklist has one revoke item per recorded access entry, data return or deletion, and the contract notice. `lifecycle.offboarding_by_tier` in the config adds items by tier, and `offboarding_adverse` adds items for an adverse exit. Each item needs `--done <n> --proof <where the proof is>` from a named person. After that, a named person signs with `--sign --quote <their words>`. `--close` refuses until every item has proof and the sign-off is in. Access recorded while the case is open adds a revoke item, and any new item or changed proof clears the sign-off, so a named person must sign the checklist as it stands. Access cannot be recorded once the case is closed. The bot never signs.
 
 The sample decision times are 2026-10-09. A ticket created on a later day and closed at that sample time can show a negative days-open. The recorded decision is still `approved`.
 

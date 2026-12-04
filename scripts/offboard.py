@@ -1,4 +1,6 @@
 import argparse
+import hashlib
+import json
 import sys
 from datetime import datetime
 
@@ -72,6 +74,25 @@ def missing(case):
     return [str(n) for n, item in enumerate(case["items"], start=1) if not item["proof"]]
 
 
+def checklist_hash(case):
+    return hashlib.sha256(json.dumps(case["items"], sort_keys=True).encode()).hexdigest()
+
+
+def clear_sign_off(case):
+    signed, case["signed_off"] = case["signed_off"], None
+    return f"; sign-off by {signed['name']} cleared" if signed else ""
+
+
+def add_revoke_item(ticket, access):
+    case = ticket.get("exit")
+    if not case:
+        return None
+    if case["closed_at"]:
+        raise ValueError(f"exit case closed at {case['closed_at']}; no new access can be recorded")
+    case["items"].append({"task": f"Revoke {access['kind']} {access['name']}", "proof": None, "by": None, "at": None})
+    return f"item {len(case['items'])} added: {case['items'][-1]['task']}" + clear_sign_off(case)
+
+
 def mark_done(ticket, number, proof, by, at):
     require_named_person(by)
     case = open_case(ticket)
@@ -81,7 +102,7 @@ def mark_done(ticket, number, proof, by, at):
         raise ValueError("proof is required")
     item = case["items"][number - 1]
     item.update(proof=proof, by=by, at=at)
-    return ("Exit item", "person", by, f"{number}. {item['task']}: {proof}")
+    return ("Exit item", "person", by, f"{number}. {item['task']}: {proof}" + clear_sign_off(case))
 
 
 def sign_off(ticket, by, quote, at):
@@ -91,7 +112,7 @@ def sign_off(ticket, by, quote, at):
         raise ValueError("sign-off needs the signer's exact words")
     if missing(case):
         raise ValueError(f"cannot sign, no proof for item {', '.join(missing(case))}")
-    case["signed_off"] = {"name": by, "quote": quote, "at": at}
+    case["signed_off"] = {"name": by, "quote": quote, "at": at, "checklist_hash": checklist_hash(case)}
     return ("Exit sign-off", "person", by, f'signed: "{quote}"')
 
 
@@ -100,6 +121,8 @@ def close_exit(ticket, at):
     gaps = [f"no proof for item {', '.join(missing(case))}"] if missing(case) else []
     if not case["signed_off"]:
         gaps.append("no named sign-off")
+    elif case["signed_off"].get("checklist_hash") != checklist_hash(case):
+        gaps.append(f"checklist changed after the sign-off by {case['signed_off']['name']}; sign again")
     if gaps:
         raise ValueError(f"cannot close exit: {'; '.join(gaps)}")
     case["closed_at"] = at
