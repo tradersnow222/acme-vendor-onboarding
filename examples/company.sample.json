@@ -79,6 +79,12 @@
     "data_sensitivity.legacy_pack_flags": "Older pack keys to treat as that flag. Empty for a new company. The Acme demo file lists one old key.",
     "data_sensitivity.question": "Asked when the intake field is missing. {company_name} is replaced with company_name.",
     "tiering": "A tiering policy the company sets. auto_decide false is the kill switch: nothing is auto-approved or auto-rejected. fast_lane_hours is the Low clock (this sample uses 48, the same as stale_after_hours; the Acme demo uses 20). objection_hours is the verified-Low window, 24 as a stand-in for one business day. Spend threshold, day counts, and sample rates are unverified. Medium and high triggers can be turned off with enabled false. The script never asks the requester to name a tier.",
+    "lifecycle": "Review schedule and the exit checklist. Evidence dates are not in this file. Record them on each ticket with vendor_record --evidence: the report name, the date it was issued, and the date it expires. An expired date opens a review at the next check. If this whole block is missing, the scripts fall back with no warning to tier medium, 12 months, a 30 day renewal lead, and no extra exit lines.",
+    "lifecycle.default_tier": "Tier used when the ticket has no tier of its own. This sample uses medium.",
+    "lifecycle.review_months": "Months between reviews, by tier, counted from approval or the last continue. This sample is 24 for low and 12 for medium and high. Nothing runs the check on a clock. A person runs review --check.",
+    "lifecycle.renewal_lead_days": "How many days before the contract notice date a check opens a review. Notice date is term end minus the notice days recorded on the ticket. This sample uses 30.",
+    "lifecycle.offboarding_by_tier": "Extra exit checklist lines by tier. low is empty here. medium stops data flows and cancels the renewal. high adds a deletion certificate and a note of obligations that survive the contract. The access list, data return, and the contract notice are always on the checklist.",
+    "lifecycle.offboarding_adverse": "Extra exit lines when the reason is adverse. This sample rotates credentials the vendor could reach, and reviews logs for data the vendor took. Any named person can record proof and sign. The script does not check a role.",
     "_comments": "Notes for the person filling this file. Scripts ignore this key. The file is ordinary JSON: copy it, no code changes."
   }
 }

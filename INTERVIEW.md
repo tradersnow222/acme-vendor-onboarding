@@ -8,21 +8,29 @@ Governed workflow for vendor onboarding: intake → research pack → approval r
 
 ## The 5-minute version
 
-**Problem:** Maya Chen (Staff Ops) owns vendor onboarding. Current process takes 1-2 weeks (messy intake, manual research, late approvals). Leadership wants 1-2 days with clear audit trails.
+**Problem:** Maya Chen (General Counsel) owns vendor onboarding. Current process takes 1-2 weeks (messy intake, manual research, late approvals). Leadership wants 1-2 days with clear audit trails. After the yes, reviews do not happen, and a vendor can keep access after the contract ends.
 
-**Who cares about what:** Security cares about what agents can touch, LOB leaders care about cycle time and exception rate, and eng cares about integrations and ownership.
-
-<details><summary>Who owns what</summary>
-
-| Role | Owner | Notes |
-|------|-------|-------|
-| **Ops** | Maya Chen [SYNTHESIZED] | Staff Ops; owns vendor onboarding process |
-| **Security** | Lena Hoffmann [SYNTHESIZED] | Security & GRC Lead; approves when vendor touches customer data |
-| **Eng** | Eng [SYNTHESIZED] | Repository owner; maintains automation |
-
-</details>
+**How this solves it:** One path covers onboard, review, and exit. A script checks the request and routes it. A model can read public pages. A person approves in their own words. Later a person runs a review check, and the business owner decides to continue or leave. An exit stays open until each checklist item has proof and a named person has signed. Nothing runs those checks on a clock. The bot never approves, never signs, and never stores a secret.
 
 **Flow:**
+
+```mermaid
+flowchart LR
+    A[Requester] --> B[Intake and research<br/>SCRIPT and MODEL]
+    B --> C[Approvers<br/>PERSON]
+    C --> D[Recorded decision<br/>SCRIPT]
+    D --> E[Record access<br/>PERSON]
+    E --> F[Review check<br/>SCRIPT]
+    F --> G[Continue or exit<br/>PERSON]
+    G --> H[Proof and sign<br/>PERSON]
+    H --> I[Close<br/>SCRIPT]
+```
+
+SCRIPT = code decides, MODEL = AI, PERSON = human decides
+
+The RevenueCat demo (VR-0010) closed the same morning. The timeline is below. Review and exit are the next details block.
+
+<details><summary>Onboarding flow, as first drawn</summary>
 
 ```mermaid
 flowchart LR
@@ -41,6 +49,20 @@ flowchart LR
 ```
 
 SCRIPT = code decides, MODEL = AI, PERSON = human decides
+
+</details>
+
+<details><summary>Who owns what</summary>
+
+**Who cares about what:** Security cares about what agents can touch, LOB leaders care about cycle time and exception rate, and eng cares about integrations and ownership.
+
+| Role | Owner | Notes |
+|------|-------|-------|
+| **Ops** | Maya Chen [SYNTHESIZED] | General Counsel; owns vendor onboarding process |
+| **Security** | Lena Hoffmann [SYNTHESIZED] | Security & GRC Lead; approves when vendor touches customer data |
+| **Eng** | Eng [SYNTHESIZED] | Repository owner; maintains automation |
+
+</details>
 
 <details><summary>How each step works</summary>
 
@@ -84,7 +106,7 @@ flowchart TD
 
 </details>
 
-**What happens:**
+<details><summary>What happens, from the first message to a nudge</summary>
 
 | You say | What runs | Who decides |
 |---------|-----------|-------------|
@@ -96,6 +118,8 @@ flowchart TD
 | "Close ticket" | Bot closes when all approvers decided (SCRIPT) | None |
 | "What's the status?" | Bot reads ticket + audit log (SCRIPT) | None |
 | (Silence from approver) | Bot nudges after configured hours (SCRIPT) | Ops reviews |
+
+</details>
 
 <details><summary>All bot actions</summary>
 
@@ -123,6 +147,14 @@ flowchart TD
 | Anyone asks bot "What's the status of VR-0001?" | `scripts/status.py` reads ticket + audit | SCRIPT | None |
 | Bot nudges stale approvals (silence ≠ yes) | `scripts/stale_check.py` (configured hours) | SCRIPT | Approver gets reminder |
 | Bot sends daily digest to Ops | `scripts/digest.py` lists open requests | SCRIPT | Ops reviews exceptions |
+| **After approval** | | | |
+| Record access, evidence, and the contract | `scripts/vendor_record.py` | PERSON | Named person records what was granted. An API key value is refused |
+| Review check | `scripts/review.py --check` | SCRIPT | Opens a review when the schedule or a trigger says so. A person must run it |
+| Review decision | `scripts/review.py --decide` | PERSON | Business owner only, in their own words |
+| Open an exit | `scripts/offboard.py --open` | PERSON | Business owner only |
+| Prove an exit item | `scripts/offboard.py --done` | PERSON | A named person. The script does not check a role |
+| Sign, then close | `scripts/offboard.py --sign`, then `--close` | PERSON, then SCRIPT | Close waits for proof on every item and a signature |
+| Register | `scripts/register.py` | SCRIPT | Lists approved vendors that have not exited |
 
 </details>
 
@@ -146,11 +178,14 @@ The bot **CANNOT**:
 
 </details>
 
-**Guardrails:**
+<details><summary>Guardrails</summary>
+
 - **Impossible:** Bot has no email, no private data access. Approvals stored with hash; changes invalidate.
 - **Check:** Scripts validate 5 fields, check pack (R1/R3/R4/R10 + source URLs), gate routing, cross-check intake vs R3.
 - **Rule:** `.cursor/rules/` define policy (5 fields, R1-R11, manager always + Security when customer data, public sources only).
 - **Person:** Requester confirms before research. Manager + Security approve in their own words. Ops reviews digest.
+
+</details>
 
 <details><summary>Four-layer detail</summary>
 
@@ -179,9 +214,11 @@ The bot **CANNOT**:
 
 </details>
 
-**Proof (VR-0010 RevenueCat):** Opened 10:37:41 PT, closed 10:45:00 PT (~7 min). Requester: Matt Snow (demo requester, recorded as Support Lead). Pack: 10:37:50–10:41:29 (~3.5 min), check PASS (12 rows, 0 not found). Approvals: Daniel Okafor + Lena Hoffmann (both approved_with_conditions). Audit: 7 rows (4 script, 1 model, 2 person). Exceptions: 0.
-
 <details><summary>Full VR-0010 timeline</summary>
+
+**Proof (VR-0010 RevenueCat):** Opened 10:37:41 PT, closed 10:45:00 PT (about 7 min). Requester: Matt Snow (demo requester, recorded as Support Lead). Pack: 10:37:50 to 10:41:29 (about 3.5 min), check PASS (12 rows, 0 not found). Approvals: Daniel Okafor + Lena Hoffmann (both approved_with_conditions). Audit: 7 rows (4 script, 1 model, 2 person). Exceptions: 0.
+
+
 
 Request opened **2026-10-11 10:37:41 PT**, closed **10:45:00 PT** (~7 minutes).
 
@@ -190,7 +227,7 @@ Request opened **2026-10-11 10:37:41 PT**, closed **10:45:00 PT** (~7 minutes).
 
 **Intake:** passed (5 fields).
 
-**Research pack:** Built via cloud agent 10:37:50–10:41:29 (~3.5 minutes). Pack check: **PASS** (12 rows, 0 not found).
+**Research pack:** Built via cloud agent 10:37:50 to 10:41:29 (about 3.5 minutes). Pack check: **PASS** (12 rows, 0 not found).
 
 **Routing:** Manager + Security (customer data = yes).
 
@@ -207,6 +244,26 @@ Request opened **2026-10-11 10:37:41 PT**, closed **10:45:00 PT** (~7 minutes).
 **Exceptions:** 0.
 
 </details>
+
+<details><summary>Keep and exit a vendor</summary>
+
+Approval sits in the middle. Someone still has to record what the vendor can reach, notice when a review is due, and take the access back when you leave.
+
+**Record.** A named person logs each access, the evidence and when it expires, the contract end, and the notice period. The access kinds the script accepts are `sso_app`, `oauth_scope`, `api_key`, and `integration`. An API key is stored by name. The value is refused.
+
+**Review.** `review --check` opens a review when the months in `lifecycle.review_months` have passed. It also opens early when evidence has expired, the renewal notice window has started (`renewal_lead_days` before the notice date), the sub-processor names you pass differ from the saved list, or you pass an incident. The daily digest does not list a due review. A person runs the check, one ticket at a time.
+
+**Decide.** Only the business owner records `continue`, `continue_with_conditions`, or `exit`, and the script requires their words. A condition is stored on that review. The status view does not chase it. If the trigger is still true, the next check can open another review. An `exit` decision opens the offboarding case. After that, another review decision is refused.
+
+**Exit.** The checklist starts from the access list, plus data return, the contract notice, and any lines in `lifecycle.offboarding_by_tier` and `offboarding_adverse`. Each item needs proof from a named person. Then a named person signs. `--close` refuses until both are in. Access added while the case is open adds a revoke item and clears the signature, so someone signs the list as it stands. The script does not require the signer to be the security approver. It also does not require a different person from the one who recorded the proof.
+
+**The Zendesk sample** is the long case. A support tool holds customer email. A review opens when the SOC 2 report has expired and a new sub-processor appears. The owner keeps it, with a condition stored on the review. Later a notice says OAuth tokens were stolen, and the owner opens an adverse exit. **The Figma sample** is the short case. Internal mockups, manager only, approved the same day.
+
+**Prove the demo.** `make eval` runs the real scripts on the Acme samples in a scratch folder and prints `lifecycle check: 15 of 15 PASS`. That count is 15 steps in one order on the Acme config. It is not a model grade. It does not check that an approver is the person who was routed, and it does not check a signer's role. A fork that changes `company_name` fails the register step, which looks for the words `Acme vendor register`.
+
+</details>
+
+<details><summary>What is live, synthesized, or public</summary>
 
 **Mocked / Synthesized / Live:**
 
@@ -238,6 +295,8 @@ Request opened **2026-10-11 10:37:41 PT**, closed **10:45:00 PT** (~7 minutes).
 | **Manager approvals in bot** | Live | Real humans in production; played by Matt in demo |
 | **Security approvals in bot** | Live | Real Security team in production; played by Matt in demo |
 | **Approvals in `make run`** | Live | Stops waiting on the approvers; `scripts/record_approval.py` records each named person's words |
+
+</details>
 
 </details>
 
@@ -345,6 +404,23 @@ python3 -m scripts.digest
 3. `scripts.ticket --close` records final decision once every approver decided
 4. `scripts.stale_check` lists approvals due a nudge. Silence ≠ yes. `--record` writes nudges to ticket and audit log.
 5. `scripts.digest` prints daily Ops digest of every open request
+
+### 6. After approval: record, review, exit
+
+These run only on an approved, closed ticket. `make eval` runs them for the Acme samples and prints `lifecycle check: 15 of 15 PASS`. That check expects the Acme company name.
+
+```bash
+python3 -m scripts.vendor_record --ticket VR-0002 --by "<business owner>"
+python3 -m scripts.review --ticket VR-0002 --check
+python3 -m scripts.review --ticket VR-0002 --decide continue --by "<business owner>" --quote "<their words>"
+python3 -m scripts.offboard --ticket VR-0002 --open --reason normal --by "<business owner>"
+python3 -m scripts.offboard --ticket VR-0002 --done 1 --proof "<where the proof is>" --by "<named person>"
+python3 -m scripts.offboard --ticket VR-0002 --sign --quote "<their words>" --by "<named person>"
+python3 -m scripts.offboard --ticket VR-0002 --close
+python3 -m scripts.register
+```
+
+Only the business owner records the review decision and opens the exit. A named person records proof and the signature. The script does not check that the signer holds a role. `--close` refuses until every item has proof and the signature matches the checklist as it stands. A condition on a review is stored on that review. The digest does not list due reviews.
 
 Add `--help` to any command for options and examples.
 
