@@ -1,4 +1,5 @@
 import argparse
+import fcntl
 import json
 import os
 import sys
@@ -18,6 +19,26 @@ def write_ticket(ticket, request_id, tickets_dir=TICKETS_DIR):
     with tempfile.NamedTemporaryFile("w", dir=path.parent, suffix=".tmp", delete=False) as f:
         f.write(text)
     os.replace(f.name, path)
+
+
+def ticket_lock(request_id, tickets_dir=TICKETS_DIR):
+    path = ticket_path(request_id, tickets_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle = open(path.with_name(f"{request_id}.lock"), "a+")
+    fcntl.flock(handle, fcntl.LOCK_EX)
+    return handle
+
+
+def commit_ticket_and_audit(request_id, ticket, rows, tickets_dir=TICKETS_DIR, runs_dir=None):
+    from scripts.status import RUNS_DIR, append_audit_row, validate_audit_row
+
+    runs_dir = runs_dir or RUNS_DIR
+    checked_text(json.dumps(ticket, indent=2) + "\n")
+    for row in rows:
+        validate_audit_row(row)
+    for row in rows:
+        append_audit_row(request_id, row, runs_dir)
+    write_ticket(ticket, request_id, tickets_dir)
 
 
 def usage_error(message):

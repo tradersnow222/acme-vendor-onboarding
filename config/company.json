@@ -73,6 +73,7 @@
     "default_tier": "medium",
     "review_months": {"low": 24, "medium": 12, "high": 12},
     "renewal_lead_days": 30,
+    "exit_signoff_role": "security",
     "offboarding_by_tier": {
       "low": [],
       "medium": ["Stop data flows and integrations", "Cancel the renewal"],

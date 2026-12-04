@@ -84,8 +84,9 @@ class ReviewTest(unittest.TestCase):
                                          "exit case opened (adverse, 11 checklist items)\n")
         case = read_ticket("VR-0001", self.tickets_dir)["exit"]
         self.assertEqual([item["task"] for item in case["items"]], self.sample["exit_case"]["expected_checklist"])
-        self.assertEqual((case["opened_by"], case["opened_at"]),
-                         (self.sample["exit_case"]["opened_by"], self.sample["exit_case"]["opened_at"]))
+        self.assertEqual((case["opened_by"], case["opened_at"], case["opened_quote"]),
+                         (self.sample["exit_case"]["opened_by"], self.sample["exit_case"]["opened_at"],
+                          self.second["quote"]))
         self.assertEqual([r["step"] for r in read_audit("VR-0001", self.runs_dir)[-2:]],
                          ["Review decision", "Exit opened"])
         self.assertEqual(self.check(self.first).stdout,
@@ -104,7 +105,7 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(audit_path("VR-0001", self.runs_dir).read_bytes(), audit_bytes)
 
         opened = self.cli("offboard", "--open", "--reason", self.second["reason"], "--note", self.second["incident"],
-                          "--by", self.second["by"], "--at", self.second["decided_at"])
+                          "--quote", self.second["quote"], "--by", self.second["by"], "--at", self.second["decided_at"])
         self.assertEqual(opened.returncode, 0, opened.stdout + opened.stderr)
         ticket_bytes = ticket_path("VR-0001", self.tickets_dir).read_bytes()
         audit_bytes = audit_path("VR-0001", self.runs_dir).read_bytes()
@@ -150,6 +151,48 @@ class ReviewTest(unittest.TestCase):
                 self.assertEqual(ticket_path("VR-0001", self.tickets_dir).read_bytes(), ticket_bytes)
                 self.assertEqual(audit_path("VR-0001", self.runs_dir).read_bytes(), audit_bytes)
 
+    def test_a_newer_evidence_record_clears_the_expired_trigger(self):
+        recorded = self.cli(
+            "vendor_record", "--by", self.sample["vendor_record"]["by"], "--at", "2027-01-03T09:00:00-08:00",
+            "--evidence", "SOC 2 Type II report", "2027-01-02", "2028-01-02",
+        )
+        self.assertEqual(recorded.returncode, 0, recorded.stdout + recorded.stderr)
+        opened = self.check(self.first)
+        self.assertEqual(opened.returncode, 0, opened.stdout + opened.stderr)
+        self.assertNotIn("evidence expired: SOC 2 Type II report", opened.stdout)
+        same = [item for item in read_ticket("VR-0001", self.tickets_dir)["evidence"]
+                if item["item"] == "SOC 2 Type II report"]
+        self.assertEqual(len(same), 2)
+
+    def test_a_future_decision_does_not_push_the_next_review_out(self):
+        self.assertEqual(self.check(self.first).returncode, 0)
+        decided = self.decide(self.first, **{"--at": "2099-01-01T00:00:00-08:00"})
+        self.assertEqual(decided.returncode, 0, decided.stdout + decided.stderr)
+        self.assertIn("next review 2028-10-09", decided.stdout)
+        self.assertNotIn("2100", decided.stdout)
+
+    def test_due_list_reads_and_writes_nothing(self):
+        before_ticket = ticket_path("VR-0001", self.tickets_dir).read_bytes()
+        before_audit = audit_path("VR-0001", self.runs_dir).read_bytes()
+        result = subprocess.run(
+            [sys.executable, "-m", "scripts.review", "--due", "--at", "2027-10-09T09:00:00-08:00",
+             "--tickets-dir", str(self.tickets_dir)],
+            cwd=REPO_ROOT, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "due reviews and open exits: 1\nVR-0001 review due 2027-10-09\n")
+        self.assertEqual(ticket_path("VR-0001", self.tickets_dir).read_bytes(), before_ticket)
+        self.assertEqual(audit_path("VR-0001", self.runs_dir).read_bytes(), before_audit)
+
+    def test_missing_owner_refuses_the_decision(self):
+        self.assertEqual(self.check(self.first).returncode, 0)
+        ticket = read_ticket("VR-0001", self.tickets_dir)
+        ticket["intake"]["business_owner"]["value"] = ""
+        write_ticket(ticket, "VR-0001", self.tickets_dir)
+        result = self.decide(self.first)
+        self.assertEqual(result.stdout, "VR-0001: not recorded: no business owner on this ticket; record one first\n")
+        self.assertNotIn("KeyError", result.stdout + result.stderr)
+
     def test_rejected_vendor_is_not_reviewed(self):
         ticket = read_ticket("VR-0001", self.tickets_dir)
         ticket["final_decision"] = "rejected"
@@ -166,6 +209,10 @@ class ScheduleTest(unittest.TestCase):
         self.assertEqual(next_review({**closed, "tier": {"tier": "high"}}, config), date(2027, 1, 31))
         self.assertEqual(next_review(closed, config), date(2027, 1, 31))
         self.assertEqual(add_months(date(2027, 1, 31), 1), date(2027, 2, 28))
+        late = {**closed, "reviews": [{"decision": "continue", "decided_at": "2027-02-15T09:00:00-08:00"}]}
+        self.assertEqual(next_review(late, config), date(2028, 2, 15))
+        pushed = {**closed, "reviews": [{"decision": "continue", "decided_at": "2099-01-01T00:00:00-08:00"}]}
+        self.assertEqual(next_review(pushed, config), date(2028, 1, 31))
 
     def test_removed_subprocessor_and_renewal_lead(self):
         config = load_config()

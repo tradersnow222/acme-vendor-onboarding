@@ -86,10 +86,13 @@ def run(name, base=None):
     step(6, "script", "Routing", format_result(request_id, routed), steps)
 
     ticket["route"] = routed["route"]
-    for role in routed["route"]:
-        ticket["approvers"].setdefault(role, {"name": None, "decision": "waiting", "at": None, "conditions": []})
-    write_ticket(ticket, request_id, tickets_dir)
     named = sample["expected"]["routing"]["approvers"]
+    for role in routed["route"]:
+        entry = ticket["approvers"].setdefault(
+            role, {"name": None, "decision": "waiting", "at": None, "conditions": []})
+        if named.get(role):
+            entry["name"] = named[role]
+    write_ticket(ticket, request_id, tickets_dir)
     step(7, "person", "Approvals",
          "waiting on " + ", ".join(f"{role} {named[role]}" for role in routed["route"]), steps)
 

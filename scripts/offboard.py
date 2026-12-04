@@ -4,13 +4,15 @@ import json
 import sys
 from datetime import datetime
 
-from scripts.approvals import load_config, require_named_person
+from scripts.approvals import audit_data_label, exact_words, load_config, require_named_person
 from scripts.record_approval import has_offset
 from scripts.tier import same_person
 from scripts.sensitive import SensitiveDataError
-from scripts.status import RUNS_DIR, append_audit_row
-from scripts.ticket import APPROVED_DECISIONS, TICKETS_DIR, read_ticket, ticket_path
-from scripts.write_back import write_ticket
+from scripts.status import RUNS_DIR, audit_row
+from scripts.ticket import (
+    APPROVED_DECISIONS, TICKETS_DIR, business_owner, read_ticket, require_later_time, ticket_path,
+)
+from scripts.write_back import commit_ticket_and_audit, ticket_lock
 
 REASONS = ("normal", "adverse")
 EXAMPLE = ('example: python3 -m scripts.offboard --ticket VR-0001 --open --reason normal '
@@ -19,7 +21,7 @@ EPILOG = """examples:
   python3 -m scripts.offboard --ticket VR-0001
       print the exit checklist
   python3 -m scripts.offboard --ticket VR-0001 --open --reason adverse --by "Priya Raman [SYNTHESIZED]" \\
-      --note "Vendor reported stolen OAuth tokens"
+      --quote "We exit Zendesk." --note "Vendor reported stolen OAuth tokens"
   python3 -m scripts.offboard --ticket VR-0001 --done 1 --proof "Okta admin log: app removed" \\
       --by "Lena Hoffmann [SYNTHESIZED]"
   python3 -m scripts.offboard --ticket VR-0001 --sign --by "Lena Hoffmann [SYNTHESIZED]" --quote "All revoked."
@@ -47,22 +49,29 @@ def build_items(ticket, reason, tier, config):
     return [{"task": task, "proof": None, "by": None, "at": None} for task in tasks]
 
 
-def open_exit(ticket, reason, by, at, note="", config=None):
+def open_exit(ticket, reason, by, at, note="", config=None, quote=""):
     require_named_person(by)
     if reason not in REASONS:
         raise ValueError(f"reason must be normal or adverse: {reason!r}")
     if not ticket.get("closed_at") or ticket.get("final_decision") not in APPROVED_DECISIONS:
         raise ValueError("only an approved, closed ticket can exit")
-    owner = ticket["intake"]["business_owner"]["value"]
+    owner = business_owner(ticket)
     if not same_person(by, owner):
         raise ValueError(f"only the business owner ({owner}) can open an exit")
     if ticket.get("exit"):
         raise ValueError(f"exit case already opened at {ticket['exit']['opened_at']}")
+    words = exact_words(quote, "the owner's exact words are required")
+    require_later_time(ticket, at)
     config = config or load_config()
     tier = vendor_tier(ticket, config)
-    ticket["exit"] = {"reason": reason, "note": note, "tier": tier, "opened_by": by, "opened_at": at,
-                      "items": build_items(ticket, reason, tier, config), "signed_off": None, "closed_at": None}
-    return ("Exit opened", "person", by, f"{reason}: {note}" if note else reason)
+    ticket["exit"] = {
+        "reason": reason, "note": note, "tier": tier, "opened_by": by, "opened_at": at,
+        "opened_quote": words, "items": build_items(ticket, reason, tier, config),
+        "signed_off": None, "closed_at": None,
+    }
+    outcome = f'{reason}: "{words}"' + (f"; {note}" if note else "")
+    return audit_row("Exit opened", "person", by, at, outcome, note or reason, "business owner",
+                     audit_data_label(config))
 
 
 def open_case(ticket):
@@ -97,30 +106,63 @@ def add_revoke_item(ticket, access):
     return f"item {len(case['items'])} added: {case['items'][-1]['task']}" + clear_sign_off(case)
 
 
-def mark_done(ticket, number, proof, by, at):
+def allowed_prover(name, ticket, config):
+    require_named_person(name)
+    if same_person(name, business_owner(ticket)):
+        return
+    for approver in (config.get("approvers") or {}).values():
+        if same_person(name, approver):
+            return
+    raise ValueError(f"not a person who can record exit proof: {name}")
+
+
+def signoff_approver(config):
+    role = (config.get("lifecycle") or {}).get("exit_signoff_role") or "security"
+    name = (config.get("approvers") or {}).get(role)
+    if not name:
+        raise ValueError(f"no approver configured for exit sign-off role {role}")
+    return role, name
+
+
+def mark_done(ticket, number, proof, by, at, config=None):
     require_named_person(by)
     case = open_case(ticket)
     if not 1 <= number <= len(case["items"]):
         raise ValueError(f"no item {number}; items are 1 to {len(case['items'])}")
     if not proof.strip():
         raise ValueError("proof is required")
+    proof = exact_words(proof, "proof needs a real record, not a placeholder")
+    config = config or load_config()
+    allowed_prover(by, ticket, config)
+    require_later_time(ticket, at)
     item = case["items"][number - 1]
     item.update(proof=proof, by=by, at=at)
-    return ("Exit item", "person", by, f"{number}. {item['task']}: {proof}" + clear_sign_off(case))
+    outcome = f"{number}. {item['task']}: {proof}" + clear_sign_off(case)
+    return audit_row("Exit item", "person", by, at, outcome, item["task"], "business owner",
+                     audit_data_label(config))
 
 
-def sign_off(ticket, by, quote, at):
+def sign_off(ticket, by, quote, at, config=None):
     require_named_person(by)
     case = open_case(ticket)
-    if not quote.strip():
-        raise ValueError("sign-off needs the signer's exact words")
+    words = exact_words(quote, "sign-off needs the signer's exact words")
     if missing(case):
         raise ValueError(f"cannot sign, no proof for item {', '.join(missing(case))}")
-    case["signed_off"] = {"name": by, "quote": quote, "at": at, "checklist_hash": checklist_hash(case)}
-    return ("Exit sign-off", "person", by, f'signed: "{quote}"')
+    config = config or load_config()
+    role, approver = signoff_approver(config)
+    if not same_person(by, approver):
+        raise ValueError(f"exit sign-off must be the {role} approver ({approver})")
+    provers = {item.get("by") for item in case["items"] if item.get("by")}
+    if len(provers) == 1 and same_person(by, next(iter(provers))):
+        raise ValueError("the person who recorded every proof cannot also sign")
+    require_later_time(ticket, at)
+    case["signed_off"] = {"name": by, "quote": words, "at": at, "checklist_hash": checklist_hash(case)}
+    saw = f"checklist {len(case['items'])} items, hash {checklist_hash(case)[:8]}"
+    return audit_row("Exit sign-off", "person", by, at, f'signed: "{words}"', saw, role,
+                     audit_data_label(config))
 
 
-def close_exit(ticket, at):
+def close_exit(ticket, at, config=None):
     case = open_case(ticket)
     gaps = [f"no proof for item {', '.join(missing(case))}"] if missing(case) else []
     if not case["signed_off"]:
@@ -129,9 +171,12 @@ def close_exit(ticket, at):
         gaps.append(f"checklist changed after the sign-off by {case['signed_off']['name']}; sign again")
     if gaps:
         raise ValueError(f"cannot close exit: {'; '.join(gaps)}")
+    require_later_time(ticket, at)
     case["closed_at"] = at
-    return ("Exit closed", "script", "scripts.offboard",
-            f"closed; {len(case['items'])} items with proof; signed by {case['signed_off']['name']}")
+    config = config or load_config()
+    outcome = f"closed; {len(case['items'])} items with proof; signed by {case['signed_off']['name']}"
+    return audit_row("Exit closed", "script", "scripts.offboard", at, outcome, "checklist and sign-off", "script",
+                     audit_data_label(config))
 
 
 def format_exit(request_id, case):
@@ -153,7 +198,7 @@ def usage_error(message):
 def main(argv):
     parser = argparse.ArgumentParser(
         description="Open, work, sign and close a vendor's exit case. It cannot close without proof on every "
-                    "checklist item and a named person's sign-off.",
+                    "checklist item and a sign-off from the configured role.",
         epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -164,7 +209,7 @@ def main(argv):
     parser.add_argument("--done", type=int, metavar="N", help="mark checklist item N done, with --proof")
     parser.add_argument("--proof", default="", help="where the proof is, e.g. an admin log or a deletion letter")
     parser.add_argument("--sign", action="store_true", help="sign off the finished checklist, with --quote")
-    parser.add_argument("--quote", default="", help="the signer's exact words")
+    parser.add_argument("--quote", default="", help="the owner's or signer's exact words")
     parser.add_argument("--close", action="store_true", help="close the exit case")
     parser.add_argument("--by", help="the named person doing this")
     parser.add_argument("--at", default=datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -185,31 +230,31 @@ def main(argv):
     if args.open and not args.reason:
         return usage_error("--open needs --reason normal or --reason adverse")
 
-    ticket = read_ticket(args.ticket, args.tickets_dir)
     if not actions:
+        ticket = read_ticket(args.ticket, args.tickets_dir)
         if not ticket.get("exit"):
             print(f"{args.ticket}: no exit case")
             return 1
         print(format_exit(args.ticket, ticket["exit"]))
         return 0
+    lock = ticket_lock(args.ticket, args.tickets_dir)
     try:
-        if args.open:
-            row = open_exit(ticket, args.reason, args.by, args.at, args.note)
-        elif args.done is not None:
-            row = mark_done(ticket, args.done, args.proof, args.by, args.at)
-        elif args.sign:
-            row = sign_off(ticket, args.by, args.quote, args.at)
-        else:
-            row = close_exit(ticket, args.at)
-        write_ticket(ticket, args.ticket, args.tickets_dir)
-        step, actor_type, actor, outcome = row
-        append_audit_row(args.ticket, {
-            "step": step, "actor_type": actor_type, "actor": actor, "timestamp_pt": args.at,
-            "outcome": outcome, "est_cost": "~0", "data_label": "SYNTHESIZED",
-        }, args.runs_dir)
-    except (ValueError, SensitiveDataError) as error:
-        print(f"{args.ticket}: not recorded: {error}")
-        return 1
+        ticket = read_ticket(args.ticket, args.tickets_dir)
+        try:
+            if args.open:
+                row = open_exit(ticket, args.reason, args.by, args.at, args.note, quote=args.quote)
+            elif args.done is not None:
+                row = mark_done(ticket, args.done, args.proof, args.by, args.at)
+            elif args.sign:
+                row = sign_off(ticket, args.by, args.quote, args.at)
+            else:
+                row = close_exit(ticket, args.at)
+            commit_ticket_and_audit(args.ticket, ticket, [row], args.tickets_dir, args.runs_dir)
+        except (ValueError, SensitiveDataError) as error:
+            print(f"{args.ticket}: not recorded: {error}")
+            return 1
+    finally:
+        lock.close()
     print(format_exit(args.ticket, ticket["exit"]))
     return 0
 

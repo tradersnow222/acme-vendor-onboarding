@@ -29,6 +29,61 @@ def read_ticket(request_id, tickets_dir=TICKETS_DIR):
 APPROVED_DECISIONS = {"approved", "approved_with_conditions"}
 
 
+def business_owner(ticket):
+    field = (ticket.get("intake") or {}).get("business_owner")
+    value = field.get("value") if isinstance(field, dict) else None
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("no business owner on this ticket; record one first")
+    return value
+
+
+def recorded_times(ticket):
+    found = []
+
+    def add(value):
+        if isinstance(value, str) and value:
+            found.append(value)
+
+    add(ticket.get("closed_at"))
+    for approver in (ticket.get("approvers") or {}).values():
+        if isinstance(approver, dict):
+            add(approver.get("at"))
+    for item in ticket.get("access") or []:
+        add(item.get("granted_at"))
+    for item in ticket.get("evidence") or []:
+        add(item.get("at"))
+    contract = ticket.get("contract")
+    if isinstance(contract, dict):
+        add(contract.get("at"))
+    for review in ticket.get("reviews") or []:
+        add(review.get("opened_at"))
+        add(review.get("decided_at"))
+    exit_case = ticket.get("exit")
+    if isinstance(exit_case, dict):
+        add(exit_case.get("opened_at"))
+        add(exit_case.get("closed_at"))
+        signed = exit_case.get("signed_off")
+        if isinstance(signed, dict):
+            add(signed.get("at"))
+        for item in exit_case.get("items") or []:
+            add(item.get("at"))
+    return found
+
+
+def require_later_time(ticket, at):
+    moment = datetime.fromisoformat(at)
+    latest = latest_text = None
+    for text in recorded_times(ticket):
+        try:
+            current = datetime.fromisoformat(text)
+        except ValueError:
+            continue
+        if latest is None or current > latest:
+            latest, latest_text = current, text
+    if latest is not None and moment < latest:
+        raise ValueError(f"time {at} is before the last recorded time {latest_text}")
+
+
 def vendor_name(ticket):
     field = (ticket.get("intake") or {}).get("vendor_legal_name") or {}
     return (field.get("value") or "").strip() if isinstance(field, dict) else ""
@@ -88,28 +143,35 @@ def usage_error(message):
 
 def close_ticket(request_id, tickets_dir, runs_dir, at):
     from scripts.approvals import overall_decision
-    from scripts.status import RUNS_DIR, append_audit_row
-    from scripts.write_back import write_ticket
+    from scripts.status import RUNS_DIR
+    from scripts.write_back import commit_ticket_and_audit, ticket_lock
 
-    ticket = read_ticket(request_id, tickets_dir)
-    if ticket.get("closed_at"):
-        print(f"{request_id}: already closed {ticket['final_decision']} at {ticket['closed_at']}")
-        return 0
-    approvers = ticket["approvers"]
-    decision = overall_decision(approvers)
-    if decision == "waiting":
-        waiting = [role for role, approver in approvers.items() if approver["decision"] == "waiting"]
-        print(f"{request_id}: cannot close, still waiting on {', '.join(waiting)}")
-        return 1
-
-    conditions = [c for approver in approvers.values() for c in approver["conditions"]]
-    ticket.update(closed_at=at, final_decision=decision)
-    write_ticket(ticket, request_id, tickets_dir)
-    outcome = decision + (f"; conditions: {'; '.join(conditions)}" if conditions else "")
-    append_audit_row(request_id, {
-        "step": "Close-out", "actor_type": "script", "actor": "scripts.ticket", "timestamp_pt": at,
-        "outcome": outcome, "est_cost": "~0", "data_label": "SYNTHESIZED",
-    }, runs_dir or RUNS_DIR)
+    lock = ticket_lock(request_id, tickets_dir)
+    try:
+        ticket = read_ticket(request_id, tickets_dir)
+        if ticket.get("closed_at"):
+            print(f"{request_id}: already closed {ticket['final_decision']} at {ticket['closed_at']}")
+            return 0
+        approvers = ticket["approvers"]
+        decision = overall_decision(approvers)
+        if decision == "waiting":
+            waiting = [role for role, approver in approvers.items() if approver["decision"] == "waiting"]
+            print(f"{request_id}: cannot close, still waiting on {', '.join(waiting)}")
+            return 1
+        try:
+            require_later_time(ticket, at)
+            conditions = [c for approver in approvers.values() for c in approver["conditions"]]
+            ticket.update(closed_at=at, final_decision=decision)
+            outcome = decision + (f"; conditions: {'; '.join(conditions)}" if conditions else "")
+            commit_ticket_and_audit(request_id, ticket, [{
+                "step": "Close-out", "actor_type": "script", "actor": "scripts.ticket", "timestamp_pt": at,
+                "outcome": outcome, "est_cost": "~0", "data_label": "SYNTHESIZED",
+            }], tickets_dir, runs_dir or RUNS_DIR)
+        except ValueError as error:
+            print(f"{request_id}: not recorded: {error}")
+            return 1
+    finally:
+        lock.close()
     print(f"{request_id}: closed {decision} at {at}")
     if conditions:
         print(f"conditions: {'; '.join(conditions)}")
@@ -117,20 +179,27 @@ def close_ticket(request_id, tickets_dir, runs_dir, at):
 
 
 def withdraw_ticket(request_id, tickets_dir, runs_dir, by, reason, at):
-    from scripts.status import RUNS_DIR, append_audit_row
-    from scripts.write_back import write_ticket
+    from scripts.status import RUNS_DIR
+    from scripts.write_back import commit_ticket_and_audit, ticket_lock
 
-    ticket = read_ticket(request_id, tickets_dir)
-    if ticket.get("closed_at"):
-        print(f"{request_id}: already closed {ticket['final_decision']} at {ticket['closed_at']}")
-        return 1
-
-    ticket.update(closed_at=at, final_decision="withdrawn", withdrawn_by=by, withdrawn_reason=reason)
-    write_ticket(ticket, request_id, tickets_dir)
-    append_audit_row(request_id, {
-        "step": "Withdraw", "actor_type": "person", "actor": by, "timestamp_pt": at,
-        "outcome": f"withdrawn: {reason}", "est_cost": "~0", "data_label": "SYNTHESIZED",
-    }, runs_dir or RUNS_DIR)
+    lock = ticket_lock(request_id, tickets_dir)
+    try:
+        ticket = read_ticket(request_id, tickets_dir)
+        if ticket.get("closed_at"):
+            print(f"{request_id}: already closed {ticket['final_decision']} at {ticket['closed_at']}")
+            return 1
+        try:
+            require_later_time(ticket, at)
+            ticket.update(closed_at=at, final_decision="withdrawn", withdrawn_by=by, withdrawn_reason=reason)
+            commit_ticket_and_audit(request_id, ticket, [{
+                "step": "Withdraw", "actor_type": "person", "actor": by, "timestamp_pt": at,
+                "outcome": f"withdrawn: {reason}", "est_cost": "~0", "data_label": "SYNTHESIZED",
+            }], tickets_dir, runs_dir or RUNS_DIR)
+        except ValueError as error:
+            print(f"{request_id}: not recorded: {error}")
+            return 1
+    finally:
+        lock.close()
     print(f"{request_id}: withdrawn by {by} at {at}")
     print(f"reason: {reason}")
     return 0

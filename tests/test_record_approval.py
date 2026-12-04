@@ -88,6 +88,29 @@ class RecordApprovalTest(unittest.TestCase):
                 self.assertEqual(ticket_path("VR-0001", self.tickets_dir).read_bytes(), ticket_bytes)
                 self.assertEqual(audit_path("VR-0001", self.runs_dir).read_bytes(), audit_bytes)
 
+    def test_whitespace_quote_and_the_wrong_approver_are_refused(self):
+        manager = self.sample["approver_replies"][0]
+        blank = self.record(manager, **{"--quote": "   "})
+        self.assertEqual(blank.returncode, 1)
+        self.assertEqual(blank.stdout, "VR-0001: not recorded: the approver's exact words are required\n")
+        self.assertEqual([row["step"] for row in read_audit("VR-0001", self.runs_dir)], ["Request received"])
+        ticket = read_ticket("VR-0001", self.tickets_dir)
+        ticket["approvers"]["manager"]["name"] = manager["approver"]
+        write_ticket(ticket, "VR-0001", self.tickets_dir)
+        before = ticket_path("VR-0001", self.tickets_dir).read_bytes()
+        other = self.record(manager, **{"--name": "Aisha Karim [SYNTHESIZED]"})
+        self.assertEqual(other.stdout, "VR-0001: not recorded: approver must be the routed manager "
+                         f"({manager['approver']})\n")
+        self.assertEqual(ticket_path("VR-0001", self.tickets_dir).read_bytes(), before)
+
+    def test_a_later_approval_cannot_be_backdated(self):
+        manager, security = self.sample["approver_replies"]
+        self.assertEqual(self.record(manager).returncode, 0)
+        early = self.record(security, **{"--at": "2026-10-08T12:00:00-07:00"})
+        self.assertEqual(early.returncode, 1)
+        self.assertIn(f"before the last recorded time {manager['time']}", early.stdout)
+        self.assertEqual(read_ticket("VR-0001", self.tickets_dir)["approvers"]["security"]["decision"], "waiting")
+
 
 if __name__ == "__main__":
     unittest.main()

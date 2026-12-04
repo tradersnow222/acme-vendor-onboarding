@@ -2,15 +2,18 @@ import argparse
 import calendar
 import sys
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
-from scripts.approvals import load_config, require_named_person
+from scripts.approvals import audit_data_label, load_config, require_named_person
 from scripts.offboard import REASONS, open_exit, vendor_tier
 from scripts.record_approval import has_offset
 from scripts.sensitive import SensitiveDataError
-from scripts.status import RUNS_DIR, append_audit_row
-from scripts.ticket import APPROVED_DECISIONS, TICKETS_DIR, read_ticket, ticket_path
+from scripts.status import RUNS_DIR, audit_row
+from scripts.ticket import (
+    APPROVED_DECISIONS, TICKETS_DIR, business_owner, read_ticket, require_later_time, ticket_path,
+)
 from scripts.tier import same_person
-from scripts.write_back import write_ticket
+from scripts.write_back import commit_ticket_and_audit, ticket_lock
 
 DECISIONS = ("continue", "continue_with_conditions", "exit")
 EXAMPLE = 'example: python3 -m scripts.review --ticket VR-0001 --check --at 2027-01-04T09:00:00-08:00'
@@ -33,10 +36,17 @@ def add_months(day, months):
 
 
 def next_review(ticket, config):
-    decided = [r["decided_at"] for r in ticket.get("reviews") or [] if r["decision"] in DECISIONS[:2]]
-    last = datetime.fromisoformat(decided[-1] if decided else ticket["closed_at"]).date()
-    months = (config.get("lifecycle") or {}).get("review_months", {}).get(vendor_tier(ticket, config), 12)
-    return add_months(last, months)
+    lifecycle = config.get("lifecycle") or {}
+    months = lifecycle.get("review_months", {}).get(vendor_tier(ticket, config), 12)
+    lead = timedelta(days=lifecycle.get("renewal_lead_days", 30))
+    anchor = datetime.fromisoformat(ticket["closed_at"]).date()
+    for review in ticket.get("reviews") or []:
+        if review.get("decision") not in DECISIONS[:2] or not review.get("decided_at"):
+            continue
+        due = add_months(anchor, months)
+        acted = datetime.fromisoformat(review["decided_at"]).date()
+        anchor = acted if acted <= due + lead else due
+    return add_months(anchor, months)
 
 
 def notice_by(ticket):
@@ -58,14 +68,21 @@ def open_review(ticket):
     return reviews[-1] if reviews and not reviews[-1]["decision"] else None
 
 
+def latest_evidence(ticket):
+    latest = {}
+    for entry in ticket.get("evidence") or []:
+        latest[entry.get("item")] = entry
+    return list(latest.values())
+
+
 def triggers(ticket, today, config, subprocessors=(), incident=""):
     reasons = []
     due = next_review(ticket, config)
     if today >= due:
         reasons.append(f"scheduled review due {due}")
-    for e in ticket.get("evidence") or []:
-        if date.fromisoformat(e["expires"]) <= today:
-            reasons.append(f"evidence expired: {e['item']} on {e['expires']}")
+    for entry in latest_evidence(ticket):
+        if date.fromisoformat(entry["expires"]) <= today:
+            reasons.append(f"evidence expired: {entry['item']} on {entry['expires']}")
     notice = notice_by(ticket)
     lead = timedelta(days=(config.get("lifecycle") or {}).get("renewal_lead_days", 30))
     if notice and today >= notice - lead:
@@ -87,6 +104,7 @@ def check(ticket, at, config, subprocessors=(), incident=""):
         raise ValueError(f"review already open since {open_review(ticket)['opened_at']}")
     reasons = triggers(ticket, datetime.fromisoformat(at).date(), config, subprocessors, incident)
     if reasons:
+        require_later_time(ticket, at)
         ticket.setdefault("reviews", []).append({
             "opened_at": at, "reasons": reasons, "subprocessors": sorted(set(subprocessors)) or None,
             "decision": None, "by": None, "quote": None, "conditions": [], "decided_at": None,
@@ -100,7 +118,7 @@ def decide(ticket, decision, by, quote, conditions, reason, note, at, config):
     review = open_review(ticket)
     if not review:
         raise ValueError("no open review; run --check first")
-    owner = ticket["intake"]["business_owner"]["value"]
+    owner = business_owner(ticket)
     if not same_person(by, owner):
         raise ValueError(f"only the business owner ({owner}) records the review decision")
     if decision not in DECISIONS:
@@ -111,14 +129,51 @@ def decide(ticket, decision, by, quote, conditions, reason, note, at, config):
         raise ValueError("conditions go with continue_with_conditions, and only with it")
     if decision == "exit" and reason not in REASONS:
         raise ValueError("exit needs --reason normal or --reason adverse")
+    require_later_time(ticket, at)
+    label = audit_data_label(config)
     rows = []
     if decision == "exit":
-        rows.append(open_exit(ticket, reason, by, at, note, config))
+        rows.append(open_exit(ticket, reason, by, at, note, config, quote))
     elif review["subprocessors"]:
         ticket["subprocessors"] = review["subprocessors"]
     review.update(decision=decision, by=by, quote=quote, conditions=list(conditions), decided_at=at)
     outcome = f'{decision}: "{quote}"' + (f"; conditions: {'; '.join(conditions)}" if conditions else "")
-    return [("Review decision", "person", by, outcome)] + rows
+    saw = "; ".join(review["reasons"])
+    return [audit_row("Review decision", "person", by, at, outcome, saw, "business owner", label)] + rows
+
+
+def due_work(tickets_dir, at, config):
+    today = datetime.fromisoformat(at).date()
+    lines, warnings = [], []
+    folder = Path(tickets_dir)
+    if not folder.is_dir():
+        return lines, warnings
+    for path in sorted(folder.glob("*.json")):
+        ticket = read_ticket(path.stem, tickets_dir)
+        if ticket.get("final_decision") not in APPROVED_DECISIONS:
+            continue
+        exit_case = ticket.get("exit") or {}
+        if exit_case.get("closed_at"):
+            continue
+        request_id = ticket.get("request_id") or path.stem
+        try:
+            business_owner(ticket)
+        except ValueError:
+            warnings.append(f"warning: {request_id} has no business owner; skipped")
+            continue
+        if exit_case:
+            lines.append(f"{request_id} exit open since {exit_case.get('opened_at')} ({exit_case.get('reason')})")
+            continue
+        if not ticket.get("closed_at"):
+            continue
+        try:
+            due = next_review(ticket, config)
+        except (ValueError, KeyError, TypeError):
+            continue
+        if open_review(ticket) or today >= due:
+            state = "review open" if open_review(ticket) else "review due"
+            lines.append(f"{request_id} {state} {due}")
+    return lines, warnings
 
 
 def usage_error(message):
@@ -134,6 +189,8 @@ def main(argv):
     )
     parser.add_argument("--ticket", help="request id, e.g. VR-0001")
     parser.add_argument("--check", action="store_true", help="open a review if one is due or a trigger fires")
+    parser.add_argument("--due", action="store_true",
+                        help="list due reviews and open exits; reads tickets and writes nothing")
     parser.add_argument("--subprocessor", action="append", default=[],
                         help="a name on today's public sub-processor list; repeat for each")
     parser.add_argument("--incident", default="", help="an incident notice that starts a review early")
@@ -149,6 +206,16 @@ def main(argv):
     parser.add_argument("--runs-dir", default=RUNS_DIR, help="folder the audit logs live in")
     args = parser.parse_args(argv)
 
+    if args.due:
+        if not has_offset(args.at):
+            return usage_error(f"--at needs a UTC offset: {args.at}")
+        lines, warnings = due_work(args.tickets_dir, args.at, load_config())
+        for warning in warnings:
+            print(warning, file=sys.stderr)
+        print(f"due reviews and open exits: {len(lines)}")
+        for line in lines:
+            print(line)
+        return 0
     if not args.ticket or args.check == bool(args.decide):
         return usage_error("give --ticket and exactly one of --check or --decide")
     if not ticket_path(args.ticket, args.tickets_dir).is_file():
@@ -159,26 +226,28 @@ def main(argv):
         return usage_error("--decide needs --by")
 
     config = load_config()
-    ticket = read_ticket(args.ticket, args.tickets_dir)
+    lock = ticket_lock(args.ticket, args.tickets_dir)
     try:
-        if args.check:
-            reasons = check(ticket, args.at, config, args.subprocessor, args.incident)
-            if not reasons:
-                print(f"{args.ticket}: no review due; next review {next_review(ticket, config)}")
-                return 0
-            rows = [("Review opened", "script", "scripts.review", "; ".join(reasons))]
-        else:
-            rows = decide(ticket, args.decide, args.by, args.quote, args.condition, args.reason, args.note,
-                          args.at, config)
-        write_ticket(ticket, args.ticket, args.tickets_dir)
-        for step, actor_type, actor, outcome in rows:
-            append_audit_row(args.ticket, {
-                "step": step, "actor_type": actor_type, "actor": actor, "timestamp_pt": args.at,
-                "outcome": outcome, "est_cost": "~0", "data_label": "SYNTHESIZED",
-            }, args.runs_dir)
-    except (ValueError, SensitiveDataError) as error:
-        print(f"{args.ticket}: not recorded: {error}")
-        return 1
+        ticket = read_ticket(args.ticket, args.tickets_dir)
+        try:
+            if args.check:
+                reasons = check(ticket, args.at, config, args.subprocessor, args.incident)
+                if not reasons:
+                    print(f"{args.ticket}: no review due; next review {next_review(ticket, config)}")
+                    return 0
+                rows = [audit_row(
+                    "Review opened", "script", "scripts.review", args.at, "; ".join(reasons),
+                    "schedule, evidence, contract and sub-processors", "script", audit_data_label(config),
+                )]
+            else:
+                rows = decide(ticket, args.decide, args.by, args.quote, args.condition, args.reason, args.note,
+                              args.at, config)
+            commit_ticket_and_audit(args.ticket, ticket, rows, args.tickets_dir, args.runs_dir)
+        except (ValueError, SensitiveDataError) as error:
+            print(f"{args.ticket}: not recorded: {error}")
+            return 1
+    finally:
+        lock.close()
     if args.check:
         print(f"{args.ticket}: review opened")
         for reason in reasons:

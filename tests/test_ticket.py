@@ -139,6 +139,16 @@ class CloseTicketTest(unittest.TestCase):
         self.assertEqual(result.stdout, f"VR-0002: closed approved at {decided_at}\n")
         self.assertEqual(read_ticket("VR-0002", self.tickets_dir)["final_decision"], sample["expected"]["status"]["decision"])
 
+    def test_close_cannot_be_backdated(self):
+        self.make_ticket("zendesk", security=True)
+        before = ticket_path("VR-0001", self.tickets_dir).read_bytes()
+        result = self.close("--close", "VR-0001", "--at", "2026-10-09T10:00:00-07:00")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("before the last recorded time", result.stdout)
+        self.assertIsNone(read_ticket("VR-0001", self.tickets_dir).get("closed_at"))
+        self.assertEqual(ticket_path("VR-0001", self.tickets_dir).read_bytes(), before)
+        self.assertFalse(audit_path("VR-0001", self.runs_dir).exists())
+
     def test_sample_and_close_together_is_a_usage_error(self):
         result = self.close("figma", "--close", "VR-0002")
         self.assertEqual(result.returncode, 2)

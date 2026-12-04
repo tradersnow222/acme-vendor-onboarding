@@ -1,13 +1,13 @@
 import argparse
-import json
 import sys
 from datetime import datetime
 
-from scripts.approvals import content_hash, overall_decision, record_decision
-from scripts.sensitive import SensitiveDataError, checked_text
-from scripts.status import RUNS_DIR, append_audit_row
-from scripts.ticket import TICKETS_DIR, read_ticket, ticket_path
-from scripts.write_back import write_ticket
+from scripts.approvals import content_hash, load_config, overall_decision, record_decision
+from scripts.sensitive import SensitiveDataError
+from scripts.status import RUNS_DIR
+from scripts.ticket import TICKETS_DIR, read_ticket, require_later_time, ticket_path
+from scripts.tier import same_person
+from scripts.write_back import commit_ticket_and_audit, ticket_lock
 
 EXAMPLE = ('example: python3 -m scripts.record_approval --ticket VR-0001 --role manager '
            '--name "Daniel Okafor [SYNTHESIZED]" --decision approved --quote "Fine for 90 days."')
@@ -58,36 +58,43 @@ def main(argv):
     if not ticket_path(args.ticket, args.tickets_dir).is_file():
         return usage_error(f"no ticket {args.ticket} in {args.tickets_dir}")
 
-    ticket = read_ticket(args.ticket, args.tickets_dir)
-    tier_name = (ticket.get("tier") or {}).get("tier") if isinstance(ticket.get("tier"), dict) else None
-    requester = ticket.get("requester") or ""
-    if tier_name == "low" and requester:
-        from scripts.tier import same_person
-        if same_person(args.name, requester):
+    lock = ticket_lock(args.ticket, args.tickets_dir)
+    try:
+        ticket = read_ticket(args.ticket, args.tickets_dir)
+        tier_name = (ticket.get("tier") or {}).get("tier") if isinstance(ticket.get("tier"), dict) else None
+        requester = ticket.get("requester") or ""
+        if tier_name == "low" and requester and same_person(args.name, requester):
             print(f"{args.ticket}: not recorded: low-tier approver cannot be the requester")
             return 1
-    try:
-        updated = record_decision(ticket["approvers"], args.role, args.name, args.decision, args.at, args.condition)
-    except ValueError as error:
-        print(f"{args.ticket}: not recorded: {error}")
-        return 1
+        try:
+            if not args.quote.strip():
+                raise ValueError("the approver's exact words are required")
+            updated = record_decision(ticket["approvers"], args.role, args.name, args.decision, args.at, args.condition)
+            if args.role in ticket.get("approvers", {}):
+                routed = ticket["approvers"][args.role].get("name") or (load_config().get("approvers") or {}).get(args.role)
+                if not same_person(args.name, routed):
+                    raise ValueError(f"approver must be the routed {args.role} ({routed})")
+            require_later_time(ticket, args.at)
+        except ValueError as error:
+            print(f"{args.ticket}: not recorded: {error}")
+            return 1
 
-    ticket["approvers"][args.role] = {**ticket["approvers"][args.role], **updated[args.role],
-                                      "hash": content_hash(ticket)}
-    outcome = f'{args.decision}: "{args.quote}"'
-    if args.condition:
-        outcome += f"; conditions: {'; '.join(args.condition)}"
-    try:
-        checked_text(json.dumps(ticket))
-        checked_text(outcome)
-        write_ticket(ticket, args.ticket, args.tickets_dir)
-        append_audit_row(args.ticket, {
-            "step": "Approval", "actor_type": "person", "actor": args.name, "timestamp_pt": args.at,
-            "what_they_saw": "pack summary and status", "outcome": outcome, "est_cost": "~0", "data_label": "SYNTHESIZED",
-        }, args.runs_dir)
-    except SensitiveDataError as error:
-        print(f"{args.ticket}: not recorded: {error}")
-        return 1
+        ticket["approvers"][args.role] = {**ticket["approvers"][args.role], **updated[args.role],
+                                          "hash": content_hash(ticket)}
+        outcome = f'{args.decision}: "{args.quote.strip()}"'
+        if args.condition:
+            outcome += f"; conditions: {'; '.join(args.condition)}"
+        try:
+            commit_ticket_and_audit(args.ticket, ticket, [{
+                "step": "Approval", "actor_type": "person", "actor": args.name, "timestamp_pt": args.at,
+                "what_they_saw": "pack summary and status", "outcome": outcome, "est_cost": "~0",
+                "could_be_done_by": args.role, "data_label": "SYNTHESIZED",
+            }], args.tickets_dir, args.runs_dir)
+        except (ValueError, SensitiveDataError) as error:
+            print(f"{args.ticket}: not recorded: {error}")
+            return 1
+    finally:
+        lock.close()
     overall = overall_decision(ticket["approvers"])
     print(f"{args.ticket}: recorded {args.role} {args.name} {args.decision}; overall {overall}")
     return 0
