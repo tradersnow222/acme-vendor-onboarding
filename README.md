@@ -1,5 +1,7 @@
 # Vendor onboarding
 
+A local record for a vendor request, from the first ask through a later review and an exit.
+
 ## Problems this covers
 
 - Requests arrive by chat or email and get approved in a thread.
