@@ -20,6 +20,8 @@ help:
 	@echo "  python3 -m scripts.ticket --close <id> - Close out a decided request"
 	@echo "  python3 -m scripts.vendor_record --ticket <id> --by <name> --access <kind> <name> --evidence <item> <dated> <expires> --contract <term_end> <notice_days>"
 	@echo "      - Record access granted, security evidence dates, and the contract term"
+	@echo "  python3 -m scripts.offboard --ticket <id> --open --reason <normal|adverse> --by <name>"
+	@echo "      - Open an exit case; then --done <n> --proof <text>, --sign --quote <words>, and --close"
 	@echo "  python3 -m scripts.stale_check [--record] - List approvals due a nudge"
 	@echo "  python3 -m scripts.digest - Print the daily Ops digest"
 	@echo "  python3 -m scripts.tier --ticket <id> --answer <field>=<value> --oauth <scope> --privacy <text>"

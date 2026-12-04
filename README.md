@@ -78,6 +78,10 @@ python3 -m scripts.vendor_record --ticket VR-0002 --by "Marcus Bell [SYNTHESIZED
 
 Record an API key by its name, never the key itself.
 
+## Offboarding
+
+`python3 -m scripts.offboard --ticket <id> --open --reason normal|adverse --by <name>` opens an exit case on an approved vendor. The checklist has one revoke item per recorded access entry, data return or deletion, and the contract notice. `lifecycle.offboarding_by_tier` in the config adds items by tier, and `offboarding_adverse` adds items for an adverse exit. Each item needs `--done <n> --proof <where the proof is>` from a named person. After that, a named person signs with `--sign --quote <their words>`. `--close` refuses until every item has proof and the sign-off is in. The bot never signs.
+
 The sample decision times are 2026-10-09. A ticket created on a later day and closed at that sample time can show a negative days-open. The recorded decision is still `approved`.
 
 Tickets land in `tickets/`, packs in `packs/`, and the audit log at `runs/<id>/audit.csv`. See [DATA-HANDLING.md](DATA-HANDLING.md). The longer demo writeup is in [INTERVIEW.md](INTERVIEW.md).
@@ -104,6 +108,6 @@ Re-check with `python3 -m scripts.tier --ticket <id> --renew` or new `--answer` 
 
 Every verdict, evidence hash, and verifier reason is a row in the audit CSV. A wrong call has one undo: `python3 -m scripts.tier --ticket <id> --revert`. Then add the missed fact to `tiering` and a case in `data/samples/tier-cases.json` with a test, so the same miss fails the suite next time.
 
-Later, and not in this version: a hash-chained audit file, a business-day calendar, a live sanctions pull, reading scope out of the research pack, an offboarding checklist, a fourth tier, a formal waiver, near-threshold sampling, and SIG/CAIQ tracking.
+Later, and not in this version: a hash-chained audit file, a business-day calendar, a live sanctions pull, reading scope out of the research pack, a fourth tier, a formal waiver, near-threshold sampling, and SIG/CAIQ tracking.
 
 Built by Matt Snow on Grok Bot.
