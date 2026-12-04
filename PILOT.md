@@ -218,7 +218,7 @@ Northwind Goods vendor register: 1 approved vendor(s)
 VR-0002 Figma, Inc.: tier medium, owner Marcus Bell [SYNTHESIZED], Product Design Lead, next review 2027-11-25, renewal 2027-01-24 (notice by 2026-12-25), active
 ```
 
-The first line uses your `company_name`. `make eval` does not. It looks for `Acme vendor register` and fails that one line on this config. Use the commands in this section to see review and exit for your company. `make test` also expects the Acme demo.
+The first line uses your `company_name`. `make eval` uses it too. With this config the register step prints `Northwind Goods vendor register`, and the run ends with `lifecycle check: 17 of 17 PASS`. `make test` still expects the Acme demo.
 
 </details>
 
@@ -227,6 +227,7 @@ The first line uses your `company_name`. `make eval` does not. It looks for `Acm
 ```bash
 python3 -m scripts.offboard --ticket VR-0002 --open --reason normal \
   --by "Marcus Bell [SYNTHESIZED], Product Design Lead" \
+  --quote "The pilot is over. We leave Figma." \
   --note "Pilot ended." --at 2026-12-01T09:00:00-08:00
 ```
 
@@ -240,24 +241,24 @@ python3 -m scripts.offboard --ticket VR-0002 --close --at 2026-12-01T12:00:00-08
 
 You should see `cannot close exit: no proof for item 1, 2, 3, 4, 5; no named sign-off`.
 
-A named person records where each proof is. The sample config's security lead is one named person you can use. The script does not check that role. Any other named person would be recorded too.
+Marcus records where each proof is. Evan Cho signs. Sign-off is the approver for `lifecycle.exit_signoff_role`. That role is security when the key is absent, and Evan Cho is the security approver on this sample. If one person recorded every proof, that person cannot also sign.
 
 ```bash
 python3 -m scripts.offboard --ticket VR-0002 --done 1 \
   --proof "Okta admin log: Figma SAML app removed" \
-  --by "Evan Cho [SYNTHESIZED], Security Lead" --at 2026-12-01T15:00:00-08:00
+  --by "Marcus Bell [SYNTHESIZED], Product Design Lead" --at 2026-12-01T15:00:00-08:00
 python3 -m scripts.offboard --ticket VR-0002 --done 2 \
   --proof "Figma admin: workspace deleted" \
-  --by "Evan Cho [SYNTHESIZED], Security Lead" --at 2026-12-01T15:00:00-08:00
+  --by "Marcus Bell [SYNTHESIZED], Product Design Lead" --at 2026-12-01T15:00:00-08:00
 python3 -m scripts.offboard --ticket VR-0002 --done 3 \
   --proof "Notice emailed to the vendor on 2026-12-01" \
-  --by "Evan Cho [SYNTHESIZED], Security Lead" --at 2026-12-01T15:00:00-08:00
+  --by "Marcus Bell [SYNTHESIZED], Product Design Lead" --at 2026-12-01T15:00:00-08:00
 python3 -m scripts.offboard --ticket VR-0002 --done 4 \
   --proof "SSO and the design library disconnected" \
-  --by "Evan Cho [SYNTHESIZED], Security Lead" --at 2026-12-01T15:00:00-08:00
+  --by "Marcus Bell [SYNTHESIZED], Product Design Lead" --at 2026-12-01T15:00:00-08:00
 python3 -m scripts.offboard --ticket VR-0002 --done 5 \
   --proof "Billing page: auto-renew turned off" \
-  --by "Evan Cho [SYNTHESIZED], Security Lead" --at 2026-12-01T15:00:00-08:00
+  --by "Marcus Bell [SYNTHESIZED], Product Design Lead" --at 2026-12-01T15:00:00-08:00
 python3 -m scripts.offboard --ticket VR-0002 --sign \
   --by "Evan Cho [SYNTHESIZED], Security Lead" \
   --quote "Each Figma grant is revoked and the notice is sent." \
@@ -277,6 +278,6 @@ The last command prints `closed at 2026-12-01T16:05:00-08:00`. A closed exit dro
 - The nudge timer is `stale_after_hours` from your config (48 in the sample, 20 in the Acme demo). Silence only nudges. It never counts as approval.
 - Tiering is a tiering policy the company sets. The checks that re-read the evidence are checks the company configures. A Low timeout escalates and never auto-approves. With `auto_decide` left false, nothing is auto-approved or auto-rejected.
 - A ticket is created from a sample file in `data/samples/` (`figma`, `zendesk`, `asana`, `otter`). There is no other way to open one.
-- `make eval` and `make test` prove the Acme demo config. With this sample config, `make eval` fails the register line because it looks for `Acme vendor register`.
-- Audit rows the scripts write are labeled `SYNTHESIZED`. `people_label` is a note in the config. The scripts do not read it.
-- The script does not check that an exit signer holds the security role. It checks that the name is a person's name, that every checklist item has proof, and that someone signed the list as it stands.
+- `make test` proves the Acme demo config. `make eval` on this sample config ends with `lifecycle check: 17 of 17 PASS`. The register line uses `company_name`, so it prints `Northwind Goods vendor register`.
+- Rows written for access, evidence, a contract, sub-processors, a review, and an exit take `people_label` from the config when that label is PUBLIC, SYNTHESIZED, or ASSUMPTION. Approval, close-out, and withdraw still write `SYNTHESIZED`. Close-out and withdraw leave out what was seen and who else could do the step.
+- Exit sign-off must be the approver for `lifecycle.exit_signoff_role` (security when that key is absent). On this sample that is Evan Cho. If one person recorded every proof, that person cannot also sign. Close still needs proof on every item and a signature of the list as it stands.

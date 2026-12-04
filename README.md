@@ -69,9 +69,9 @@ The same vendor then sends a notice that OAuth tokens for a connected app were s
 
 The checklist has one revoke line for each access already recorded: the SSO app, the OAuth scopes, the API token, and the Slack integration. It also asks for data return, the contract notice, and the extra lines your config adds for that tier and for an adverse exit.
 
-A named person marks each line with where the proof is. A named person then signs, in their own words. `--close` is refused until every line has proof and the signature matches the checklist as it stands. Access added while the case is open adds a revoke line and clears the signature, so someone signs the list again.
+The business owner or a configured approver marks each line with where the proof is. The approver for `lifecycle.exit_signoff_role` then signs, in their own words. Security is that role when the key is absent. `--close` is refused until every line has proof and the signature matches the checklist as it stands. Access added while the case is open adds a revoke line and clears the signature, so someone signs the list again.
 
-In the sample, one person records the proof and the signature. The script does not check that this person is the security approver, or a different person from the one who recorded the proof. Any other named person would be recorded too.
+On the Zendesk sample, Priya records the proof and Lena Hoffmann signs. If one person recorded every proof, that person cannot also sign.
 
 That is the exit case on sample `zendesk`.
 
@@ -87,7 +87,7 @@ The script records a decision or a signature a named person already gave. It doe
 
 ## Try the demo
 
-`make run SAMPLE=figma` follows the Figma sample until the approvers and stops. `make eval` runs the Acme samples through approve, reject, review, and exit with the real scripts. On the shipped Acme config it ends with `lifecycle check: 15 of 15 PASS`. That count is 15 steps in one order. No model is graded. A fork that changes `company_name` fails the register step, which looks for the words `Acme vendor register`.
+`make run SAMPLE=figma` follows the Figma sample until the approvers and stops. `make eval` runs the samples through approve, reject, review, and exit with the real scripts. On the shipped Acme config, and with `VENDOR_ONBOARDING_CONFIG` set to `examples/company.sample.json`, it ends with `lifecycle check: 17 of 17 PASS`. That count is 17 steps in one order. No model is graded. The register step uses `company_name` from the config.
 
 ## The rest, when you need it
 
@@ -122,15 +122,15 @@ Edit `config/company.json`:
 - `always_route`. Roles that always approve. The demo is `["manager"]`. Add a role here when it should approve every vendor.
 - `stale_after_hours`. Hours of silence before a nudge. Silence is never a yes.
 - `data_sensitivity`. Which intake field and pack flag add `security_role`. The demo adds security when `touches_customer_data` is true or the pack flag `r3_shows_personal_data` is true.
-- `lifecycle`. Review schedule and exit checklist. `review_months` is the months between reviews for each tier (demo: 24 for low, 12 for medium and high), counted from approval or the last continue. `renewal_lead_days` is how many days before the contract notice date a check opens a review early (demo: 30). `offboarding_by_tier` and `offboarding_adverse` are extra exit lines. Evidence dates are not in this file. Record them on the ticket with `vendor_record --evidence` (the report name, the date it was issued, and the date it expires). An expired date is one reason a check opens a review. If `lifecycle` is missing, the scripts fall back with no warning: tier medium, 12 months, 30 days, and no extra exit lines.
+- `lifecycle`. Review schedule and exit checklist. `review_months` is the months between reviews for each tier (demo: 24 for low, 12 for medium and high), counted from approval or the last continue. `renewal_lead_days` is how many days before the contract notice date a check opens a review early (demo: 30). `offboarding_by_tier` and `offboarding_adverse` are extra exit lines. `exit_signoff_role` is who signs an exit. When that key is absent, the role is security. On the Acme demo that person is Lena Hoffmann. On the Northwind sample that person is Evan Cho. Evidence dates are not in this file. Record them on the ticket with `vendor_record --evidence` (the report name, the date it was issued, and the date it expires). An expired date is one reason a check opens a review. If `lifecycle` is missing, the scripts fall back with no warning: tier medium, 12 months, 30 days, and no extra exit lines.
 
 `examples/company.sample.json` has a `_comments` note on each of these. Scripts ignore `_comments`.
 
-Audit rows the scripts write are labeled `SYNTHESIZED`. `people_label` in the config is a note for you. The scripts do not read it.
+Rows written for access, evidence, a contract, sub-processors, a review, and an exit take `people_label` from the config when that label is PUBLIC, SYNTHESIZED, or ASSUMPTION. Approval, close-out, and withdraw still write `SYNTHESIZED`. Close-out and withdraw leave out what was seen and who else could do the step.
 
 A ticket is created from a sample name (`figma`, `zendesk`, `asana`, `otter`). There is no command that turns a fresh sentence into a ticket. To practice with another vendor, copy a file in `data/samples/`, keep the same JSON shape, and pass its short name to `python3 -m scripts.ticket`.
 
-`make test` and `make eval` check the shipped Acme demo. On main today, the register step looks for `Acme vendor register`. A different `company_name` makes that step fail. That is a limit of these proof commands.
+`make test` checks the shipped Acme demo. `make eval` is 17 of 17 on that demo and on `examples/company.sample.json`. The register step uses `company_name` from the config.
 
 </details>
 
@@ -195,20 +195,20 @@ Tickets land in `tickets/`, packs in `packs/`, and the audit log at `runs/<id>/a
 
 Only the business owner records the outcome, in their own words: `--decide continue`, `continue_with_conditions` (with `--condition`), or `exit` (with `--reason normal|adverse`). An exit opens the offboarding case. Once an exit case exists, every review decision is refused.
 
-A condition on `continue_with_conditions` is stored on that review. The status view does not chase it. If the evidence is still expired, or the renewal window is still open, the next `--check` can open another review. `digest` and `stale_check` do not list due reviews. A person runs `--check` for one ticket at a time.
+A condition on `continue_with_conditions` is stored on that review. The status view does not chase it. If the evidence is still expired, or the renewal window is still open, the next `--check` can open another review. `digest` and `stale_check` do not list due reviews. `python3 -m scripts.review --due` reads the tickets and writes nothing. It lists open exits, reviews already open, and reviews whose scheduled date is today or earlier. It does not list an expired report or a renewal on its own. Those show up only when the schedule is due or a review is already open.
 
 `python3 -m scripts.register` lists every approved vendor that has not exited, with its tier, owner, next review date, and renewal date.
 
-`make eval` drives the samples through the whole lifecycle with the real scripts in a scratch folder. It covers a real approve, a real reject, reviews ending in continue and in exit, and an exit case that stays open until every proof and the sign-off are in, even when access is added or a proof is replaced after signing. A non-owner cannot open an exit, and a review cannot be decided once an exit exists. It ends with `lifecycle check: 15 of 15 PASS` on the shipped Acme config. The register step compares the printed title to `Acme vendor register`. It does not grade a model, and it does not check that the person who approved was the person on the route, or that the person who signed holds a role.
+`make eval` drives the samples through the whole lifecycle with the real scripts in a scratch folder. It covers a real approve, a real reject, reviews ending in continue and in exit, a due list, and an exit case that stays open until every proof and the sign-off are in, even when access is added or a proof is replaced after signing. A non-owner cannot open an exit, and a review cannot be decided once an exit exists. It ends with `lifecycle check: 17 of 17 PASS` on the shipped Acme config and on `examples/company.sample.json`. The register step uses `company_name` from the config. It does not grade a model. An approval is recorded only when the name is the person already on the route. Exit sign-off is recorded only from the approver for `lifecycle.exit_signoff_role` (security when that key is absent). On the Acme demo that signer is Lena Hoffmann. On the Northwind sample that signer is Evan Cho.
 
 </details>
 
 <details><summary>End a vendor: offboarding</summary>
 
-1. Open. `python3 -m scripts.offboard --ticket <id> --open --reason normal|adverse --by <name>` opens an exit case on an approved vendor. Only the business owner can open it. The checklist has one revoke item per recorded access entry, data return or deletion, and the contract notice. `lifecycle.offboarding_by_tier` in the config adds items by tier, and `offboarding_adverse` adds items for an adverse exit.
-2. Prove. Each item needs `--done <n> --proof <where the proof is>` from a named person.
-3. Sign. A named person signs with `--sign --quote <their words>`. The bot never signs. The script does not check that the signer holds a role in `approvers`.
-4. Close. `--close` refuses until every item has proof and the sign-off is in. Access recorded while the case is open adds a revoke item, and any new item or changed proof clears the sign-off, so a named person must sign the checklist as it stands. Access cannot be recorded once the case is closed.
+1. Open. `python3 -m scripts.offboard --ticket <id> --open --reason normal|adverse --by <name> --quote <the owner's words>` opens an exit case on an approved vendor. Only the business owner can open it. The checklist has one revoke item per recorded access entry, data return or deletion, and the contract notice. `lifecycle.offboarding_by_tier` in the config adds items by tier, and `offboarding_adverse` adds items for an adverse exit.
+2. Prove. The business owner or a configured approver records each item with `--done <n> --proof <where the proof is>`.
+3. Sign. The approver for `lifecycle.exit_signoff_role` signs with `--sign --quote <their words>`. Security is that role when the key is absent. If one person recorded every proof, that person cannot also sign. The bot never signs.
+4. Close. `--close` refuses until every item has proof and the sign-off is in. Access recorded while the case is open adds a revoke item, and any new item or changed proof clears the sign-off, so the signer signs the checklist as it stands. Access cannot be recorded once the case is closed.
 
 </details>
 
@@ -262,7 +262,7 @@ Tickets land in `tickets/`, packs in `packs/`, and the audit log at `runs/<id>/a
 
 Later, and not in this version: a hash-chained audit file, a business-day calendar, a live sanctions pull, reading scope out of the research pack, a fourth tier, a formal waiver, near-threshold sampling, and SIG/CAIQ tracking.
 
-Also not built: a connector to Jira or ServiceNow, a sweep that lists every vendor due for review, a way to reassign the business owner, and a ticket created from anything other than a sample file in `data/samples/`.
+Also not built: a connector to Jira or ServiceNow, a way to reassign the business owner, and a ticket created from anything other than a sample file in `data/samples/`.
 
 </details>
 

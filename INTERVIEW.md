@@ -10,7 +10,7 @@ Governed workflow for vendor onboarding: intake → research pack → approval r
 
 **Problem:** Maya Chen (General Counsel) owns vendor onboarding. Current process takes 1-2 weeks (messy intake, manual research, late approvals). Leadership wants 1-2 days with clear audit trails. After the yes, reviews do not happen, and a vendor can keep access after the contract ends.
 
-**How this solves it:** One path covers onboard, review, and exit. A script checks the request and routes it. A model can read public pages. A person approves in their own words. Later a person runs a review check, and the business owner decides to continue or leave. An exit stays open until each checklist item has proof and a named person has signed. Nothing runs those checks on a clock. The bot never approves, never signs, and never stores a secret.
+**How this solves it:** One path covers onboard, review, and exit. A script checks the request and routes it. A model can read public pages. A person approves in their own words. Later a person runs a review check, and the business owner decides to continue or leave. An exit stays open until each checklist item has proof and the exit approver has signed. Nothing runs those checks on a clock. The bot never approves, never signs, and never stores a secret.
 
 **Flow:**
 
@@ -152,8 +152,8 @@ flowchart TD
 | Review check | `scripts/review.py --check` | SCRIPT | Opens a review when the schedule or a trigger says so. A person must run it |
 | Review decision | `scripts/review.py --decide` | PERSON | Business owner only, in their own words |
 | Open an exit | `scripts/offboard.py --open` | PERSON | Business owner only |
-| Prove an exit item | `scripts/offboard.py --done` | PERSON | A named person. The script does not check a role |
-| Sign, then close | `scripts/offboard.py --sign`, then `--close` | PERSON, then SCRIPT | Close waits for proof on every item and a signature |
+| Prove an exit item | `scripts/offboard.py --done` | PERSON | Business owner or a configured approver |
+| Sign, then close | `scripts/offboard.py --sign`, then `--close` | PERSON, then SCRIPT | Sign-off is the exit role, and not the only person who recorded the proof |
 | Register | `scripts/register.py` | SCRIPT | Lists approved vendors that have not exited |
 
 </details>
@@ -251,15 +251,15 @@ Approval sits in the middle. Someone still has to record what the vendor can rea
 
 **Record.** A named person logs each access, the evidence and when it expires, the contract end, and the notice period. The access kinds the script accepts are `sso_app`, `oauth_scope`, `api_key`, and `integration`. An API key is stored by name. The value is refused.
 
-**Review.** `review --check` opens a review when the months in `lifecycle.review_months` have passed. It also opens early when evidence has expired, the renewal notice window has started (`renewal_lead_days` before the notice date), the sub-processor names you pass differ from the saved list, or you pass an incident. The daily digest does not list a due review. A person runs the check, one ticket at a time.
+**Review.** `review --check` opens a review when the months in `lifecycle.review_months` have passed. It also opens early when evidence has expired, the renewal notice window has started (`renewal_lead_days` before the notice date), the sub-processor names you pass differ from the saved list, or you pass an incident. The daily digest does not list a due review. `review --due` reads tickets and writes nothing. It lists open exits, reviews already open, and reviews whose scheduled date is today or earlier. It does not list an expired report or a renewal unless the schedule is due or a review is already open. A person runs `--check` to open one ticket.
 
 **Decide.** Only the business owner records `continue`, `continue_with_conditions`, or `exit`, and the script requires their words. A condition is stored on that review. The status view does not chase it. If the trigger is still true, the next check can open another review. An `exit` decision opens the offboarding case. After that, another review decision is refused.
 
-**Exit.** The checklist starts from the access list, plus data return, the contract notice, and any lines in `lifecycle.offboarding_by_tier` and `offboarding_adverse`. Each item needs proof from a named person. Then a named person signs. `--close` refuses until both are in. Access added while the case is open adds a revoke item and clears the signature, so someone signs the list as it stands. The script does not require the signer to be the security approver. It also does not require a different person from the one who recorded the proof.
+**Exit.** The checklist starts from the access list, plus data return, the contract notice, and any lines in `lifecycle.offboarding_by_tier` and `offboarding_adverse`. The business owner or a configured approver records proof on each item. Sign-off is the approver for `lifecycle.exit_signoff_role` (security when that key is absent). On the Acme demo that person is Lena Hoffmann. If one person recorded every proof, that person cannot also sign. `--close` refuses until every item has proof and the signature matches the checklist as it stands. Access added while the case is open adds a revoke item and clears the signature, so someone signs the list as it stands.
 
 **The Zendesk sample** is the long case. A support tool holds customer email. A review opens when the SOC 2 report has expired and a new sub-processor appears. The owner keeps it, with a condition stored on the review. Later a notice says OAuth tokens were stolen, and the owner opens an adverse exit. **The Figma sample** is the short case. Internal mockups, manager only, approved the same day.
 
-**Prove the demo.** `make eval` runs the real scripts on the Acme samples in a scratch folder and prints `lifecycle check: 15 of 15 PASS`. That count is 15 steps in one order on the Acme config. It is not a model grade. It does not check that an approver is the person who was routed, and it does not check a signer's role. A fork that changes `company_name` fails the register step, which looks for the words `Acme vendor register`.
+**Prove the demo.** `make eval` runs the real scripts on the samples in a scratch folder and prints `lifecycle check: 17 of 17 PASS` on the Acme config and on `examples/company.sample.json`. That count is 17 steps in one order. It is not a model grade. An approval is recorded only when the name is the person already on the route. Exit sign-off is recorded only from the approver for `lifecycle.exit_signoff_role` (security when that key is absent). On the Acme demo that signer is Lena Hoffmann. On the Northwind sample that signer is Evan Cho. The register step uses `company_name` from the config.
 
 </details>
 
@@ -407,20 +407,20 @@ python3 -m scripts.digest
 
 ### 6. After approval: record, review, exit
 
-These run only on an approved, closed ticket. `make eval` runs them for the Acme samples and prints `lifecycle check: 15 of 15 PASS`. That check expects the Acme company name.
+These run only on an approved, closed ticket. `make eval` runs them for the samples and prints `lifecycle check: 17 of 17 PASS` on the Acme config and on `examples/company.sample.json`. The register step uses `company_name` from the config.
 
 ```bash
 python3 -m scripts.vendor_record --ticket VR-0002 --by "<business owner>"
 python3 -m scripts.review --ticket VR-0002 --check
 python3 -m scripts.review --ticket VR-0002 --decide continue --by "<business owner>" --quote "<their words>"
-python3 -m scripts.offboard --ticket VR-0002 --open --reason normal --by "<business owner>"
-python3 -m scripts.offboard --ticket VR-0002 --done 1 --proof "<where the proof is>" --by "<named person>"
-python3 -m scripts.offboard --ticket VR-0002 --sign --quote "<their words>" --by "<named person>"
+python3 -m scripts.offboard --ticket VR-0002 --open --reason normal --by "<business owner>" --quote "<the owner's words>"
+python3 -m scripts.offboard --ticket VR-0002 --done 1 --proof "<where the proof is>" --by "<business owner or configured approver>"
+python3 -m scripts.offboard --ticket VR-0002 --sign --quote "<their words>" --by "<exit sign-off approver>"
 python3 -m scripts.offboard --ticket VR-0002 --close
 python3 -m scripts.register
 ```
 
-Only the business owner records the review decision and opens the exit. A named person records proof and the signature. The script does not check that the signer holds a role. `--close` refuses until every item has proof and the signature matches the checklist as it stands. A condition on a review is stored on that review. The digest does not list due reviews.
+Only the business owner records the review decision and opens the exit. The business owner or a configured approver records proof. Sign-off is the approver for `lifecycle.exit_signoff_role` (security when that key is absent). If one person recorded every proof, that person cannot also sign. `--close` refuses until every item has proof and the signature matches the checklist as it stands. A condition on a review is stored on that review. The digest does not list due reviews. `review --due` lists open exits, reviews already open, and reviews whose scheduled date is today or earlier. It does not list an expired report or a renewal unless the schedule is due or a review is already open.
 
 Add `--help` to any command for options and examples.
 

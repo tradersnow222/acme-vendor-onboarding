@@ -84,7 +84,7 @@
     "lifecycle.review_months": "Months between reviews, by tier, counted from approval or the last continue. This sample is 24 for low and 12 for medium and high. Nothing runs the check on a clock. A person runs review --check.",
     "lifecycle.renewal_lead_days": "How many days before the contract notice date a check opens a review. Notice date is term end minus the notice days recorded on the ticket. This sample uses 30.",
     "lifecycle.offboarding_by_tier": "Extra exit checklist lines by tier. low is empty here. medium stops data flows and cancels the renewal. high adds a deletion certificate and a note of obligations that survive the contract. The access list, data return, and the contract notice are always on the checklist.",
-    "lifecycle.offboarding_adverse": "Extra exit lines when the reason is adverse. This sample rotates credentials the vendor could reach, and reviews logs for data the vendor took. Any named person can record proof and sign. The script does not check a role.",
+    "lifecycle.offboarding_adverse": "Extra exit lines when the reason is adverse. This sample rotates credentials the vendor could reach, and reviews logs for data the vendor took. Proof is recorded by the business owner or a configured approver. Sign-off is the approver for lifecycle.exit_signoff_role, and security when that key is absent. If one person recorded every proof, that person cannot also sign.",
     "_comments": "Notes for the person filling this file. Scripts ignore this key. The file is ordinary JSON: copy it, no code changes."
   }
 }
