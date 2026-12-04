@@ -3,13 +3,16 @@ import re
 import sys
 from datetime import date, datetime
 
-from scripts.approvals import require_named_person
+from scripts.approvals import audit_data_label, load_config, require_named_person
 from scripts.offboard import add_revoke_item
 from scripts.record_approval import has_offset
 from scripts.sensitive import SensitiveDataError
-from scripts.status import RUNS_DIR, append_audit_row
-from scripts.ticket import APPROVED_DECISIONS, TICKETS_DIR, read_ticket, ticket_path
-from scripts.write_back import write_ticket
+from scripts.status import RUNS_DIR, audit_row
+from scripts.ticket import (
+    APPROVED_DECISIONS, TICKETS_DIR, business_owner, read_ticket, require_later_time, ticket_path,
+)
+from scripts.tier import same_person
+from scripts.write_back import commit_ticket_and_audit, ticket_lock
 
 ACCESS_KINDS = ("sso_app", "oauth_scope", "api_key", "integration")
 KEY_LIKE = re.compile(r"[A-Za-z0-9_\-]{24,}")
@@ -18,7 +21,7 @@ EXAMPLE = ('example: python3 -m scripts.vendor_record --ticket VR-0001 --by "Pri
 EPILOG = """examples:
   python3 -m scripts.vendor_record --ticket VR-0001 --by "Priya Raman [SYNTHESIZED]" \\
       --access sso_app "Zendesk SAML app in Okta" --access oauth_scope read --access api_key "acme-support-sync token"
-  python3 -m scripts.vendor_record --ticket VR-0001 --by "Lena Hoffmann [SYNTHESIZED]" \\
+  python3 -m scripts.vendor_record --ticket VR-0001 --by "Priya Raman [SYNTHESIZED]" \\
       --evidence "SOC 2 Type II report" 2025-12-31 2026-12-31 --contract 2027-01-31 30"""
 
 
@@ -31,7 +34,20 @@ def parse_date(text):
 
 def add_records(ticket, by, at, access=(), evidence=(), contract=None, subprocessors=()):
     require_named_person(by)
+    require_later_time(ticket, at)
+    label = audit_data_label(load_config())
+    if evidence or contract or subprocessors:
+        owner = business_owner(ticket)
+        if not same_person(by, owner):
+            if not contract and not subprocessors:
+                raise ValueError(f"only the business owner ({owner}) can record evidence")
+            what = "contract term" if contract and not subprocessors else (
+                "sub-processor list" if subprocessors and not contract else "contract term or sub-processor list")
+            if evidence:
+                raise ValueError(f"only the business owner ({owner}) can record evidence or replace the {what}")
+            raise ValueError(f"only the business owner ({owner}) can replace the {what}")
     rows = []
+    seen = {(item["kind"], item["name"]) for item in ticket.get("access") or []}
     if access:
         if not ticket.get("closed_at") or ticket.get("final_decision") not in APPROVED_DECISIONS:
             raise ValueError("access can only be recorded on an approved, closed ticket")
@@ -42,28 +58,36 @@ def add_records(ticket, by, at, access=(), evidence=(), contract=None, subproces
                 raise ValueError(f"{kind} needs a name")
             if kind == "api_key" and KEY_LIKE.search(name):
                 raise ValueError("record the API key's name, never the key itself")
+            if (kind, name) in seen:
+                continue
+            seen.add((kind, name))
             ticket.setdefault("access", []).append({"kind": kind, "name": name, "granted_at": at, "by": by})
-            rows.append(("Access granted", f"{kind}: {name}"))
+            outcome = f"{kind}: {name}"
+            rows.append(audit_row("Access granted", "person", by, at, outcome, f"{kind} {name}",
+                                  "business owner", label))
             added = add_revoke_item(ticket, ticket["access"][-1])
             if added:
-                rows.append(("Exit checklist", added))
+                rows.append(audit_row("Exit checklist", "person", by, at, added, added, "business owner", label))
     for item, dated, expires in evidence:
         if not item.strip():
             raise ValueError("evidence needs a name")
         if parse_date(expires) <= parse_date(dated):
             raise ValueError(f"{item} expires {expires}, not after its date {dated}")
         ticket.setdefault("evidence", []).append({"item": item, "dated": dated, "expires": expires, "by": by, "at": at})
-        rows.append(("Evidence", f"{item}: dated {dated}, expires {expires}"))
+        outcome = f"{item}: dated {dated}, expires {expires}"
+        rows.append(audit_row("Evidence", "person", by, at, outcome, outcome, "business owner", label))
     if contract:
         term_end, notice_days = contract
         parse_date(term_end)
         if not notice_days.isdigit():
             raise ValueError(f"notice days must be a whole number: {notice_days!r}")
         ticket["contract"] = {"term_end": term_end, "notice_days": int(notice_days), "by": by, "at": at}
-        rows.append(("Contract", f"term ends {term_end}, notice {notice_days} days"))
+        outcome = f"term ends {term_end}, notice {notice_days} days"
+        rows.append(audit_row("Contract", "person", by, at, outcome, outcome, "business owner", label))
     if subprocessors:
         ticket["subprocessors"] = sorted(set(subprocessors))
-        rows.append(("Sub-processors", ", ".join(ticket["subprocessors"])))
+        outcome = ", ".join(ticket["subprocessors"])
+        rows.append(audit_row("Sub-processors", "person", by, at, outcome, outcome, "business owner", label))
     return rows
 
 
@@ -104,20 +128,22 @@ def main(argv):
     if not ticket_path(args.ticket, args.tickets_dir).is_file():
         return usage_error(f"no ticket {args.ticket} in {args.tickets_dir}")
 
-    ticket = read_ticket(args.ticket, args.tickets_dir)
+    lock = ticket_lock(args.ticket, args.tickets_dir)
     try:
-        rows = add_records(ticket, args.by, args.at, args.access, args.evidence, args.contract, args.subprocessor)
-        write_ticket(ticket, args.ticket, args.tickets_dir)
-        for step, outcome in rows:
-            append_audit_row(args.ticket, {
-                "step": step, "actor_type": "person", "actor": args.by, "timestamp_pt": args.at,
-                "outcome": outcome, "est_cost": "~0", "data_label": "SYNTHESIZED",
-            }, args.runs_dir)
-    except (ValueError, SensitiveDataError) as error:
-        print(f"{args.ticket}: not recorded: {error}")
-        return 1
-    for step, outcome in rows:
-        print(f"{args.ticket}: {step.lower()} {outcome}")
+        ticket = read_ticket(args.ticket, args.tickets_dir)
+        try:
+            rows = add_records(ticket, args.by, args.at, args.access, args.evidence, args.contract, args.subprocessor)
+            if not rows:
+                print(f"{args.ticket}: already recorded")
+                return 0
+            commit_ticket_and_audit(args.ticket, ticket, rows, args.tickets_dir, args.runs_dir)
+        except (ValueError, SensitiveDataError) as error:
+            print(f"{args.ticket}: not recorded: {error}")
+            return 1
+    finally:
+        lock.close()
+    for row in rows:
+        print(f"{args.ticket}: {row['step'].lower()} {row['outcome']}")
     return 0
 
 

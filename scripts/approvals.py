@@ -16,7 +16,10 @@ TRANSITIONS = {
     "rejected": set(),
 }
 
-BLOCKED_NAME_WORDS = {"anonymous", "bot", "agent"}
+BLOCKED_NAME_WORDS = {
+    "anonymous", "bot", "agent", "grok", "assistant", "ai",
+    "claude", "cursor", "chatgpt", "gpt", "llm", "openai",
+}
 
 
 def load_config(path=None):
@@ -29,6 +32,20 @@ def require_named_person(name):
     words = set(re.findall(r"[a-z]+", (name or "").lower()))
     if not words or words & BLOCKED_NAME_WORDS:
         raise ValueError(f"not a named person: {name!r}")
+
+
+def audit_data_label(config=None):
+    config = config or load_config()
+    token = str(config.get("people_label") or "").strip().strip("[]").strip().upper()
+    if token in ("PUBLIC", "SYNTHESIZED", "ASSUMPTION"):
+        return token
+    return "SYNTHESIZED"
+
+
+def exact_words(text, message):
+    if not re.search(r"[A-Za-z]{2,}", text or ""):
+        raise ValueError(message)
+    return str(text).strip()
 
 
 def record_decision(approvers, role, name, decision, at, conditions):

@@ -50,6 +50,18 @@ class RegisterTest(unittest.TestCase):
         write_ticket(ticket, "VR-0002", self.dir)
         self.assertEqual(self.register(), ["Acme vendor register: 0 approved vendor(s)"])
 
+    def test_a_missing_owner_is_skipped(self):
+        self.add("figma")
+        ticket = read_ticket("VR-0002", self.dir)
+        ticket["intake"]["business_owner"]["value"] = ""
+        write_ticket(ticket, "VR-0002", self.dir)
+        result = subprocess.run([sys.executable, "-m", "scripts.register", "--tickets-dir", str(self.dir)],
+                                cwd=REPO_ROOT, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("VR-0002 has no business owner; skipped", result.stderr)
+        self.assertNotIn("KeyError", result.stderr)
+        self.assertEqual(result.stdout, "Acme vendor register: 0 approved vendor(s)\n")
+
 
 if __name__ == "__main__":
     unittest.main()

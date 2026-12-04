@@ -111,6 +111,30 @@ class VendorRecordTest(unittest.TestCase):
                                  "VR-0001: not recorded: access can only be recorded on an approved, closed ticket\n")
                 self.assertNotIn("access", read_ticket("VR-0001", self.tickets_dir))
 
+    def test_recording_the_same_access_twice_does_not_duplicate_it(self):
+        first = self.run_cli("--access", "oauth_scope", "read", "--access", "oauth_scope", "read")
+        self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+        self.assertEqual(first.stdout.count("access granted"), 1)
+        self.assertEqual(len(read_ticket("VR-0001", self.tickets_dir)["access"]), 1)
+        rows = len(read_audit("VR-0001", self.runs_dir))
+        again = self.run_cli("--access", "oauth_scope", "read")
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertEqual(again.stdout, "VR-0001: already recorded\n")
+        self.assertEqual(len(read_ticket("VR-0001", self.tickets_dir)["access"]), 1)
+        self.assertEqual(len(read_audit("VR-0001", self.runs_dir)), rows)
+
+    def test_only_the_owner_replaces_the_contract_or_the_subprocessor_list(self):
+        owner = self.sample["expected"]["intake"]["fields"]["business_owner"]["value"]
+        before = ticket_path("VR-0001", self.tickets_dir).read_bytes()
+        contract = self.run_cli("--contract", "2028-06-30", "15", by="Lena Hoffmann [SYNTHESIZED]")
+        self.assertEqual(contract.stdout, "VR-0001: not recorded: only the business owner "
+                         f"({owner}) can replace the contract term\n")
+        listed = self.run_cli("--subprocessor", "AWS", by="Random Person")
+        self.assertEqual(listed.stdout, "VR-0001: not recorded: only the business owner "
+                         f"({owner}) can replace the sub-processor list\n")
+        self.assertEqual(ticket_path("VR-0001", self.tickets_dir).read_bytes(), before)
+        self.assertFalse(audit_path("VR-0001", self.runs_dir).exists())
+
 
 if __name__ == "__main__":
     unittest.main()

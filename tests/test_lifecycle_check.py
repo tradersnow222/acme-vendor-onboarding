@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import unittest
@@ -20,14 +21,16 @@ WANT = [
     "PASS review exit: VR-0001 3 trigger(s); review decision exit by Priya Raman [SYNTHESIZED]; "
     "exit case opened (adverse, 11 checklist items)",
     "PASS exit only owner: VR-0001 non-owner exit refused; continue refused once the exit is open",
+    "PASS due list: VR-0001 exit open; VR-0002 not due",
     "PASS exit checklist: VR-0001 11 items, one per recorded access plus tier and adverse items",
     "PASS exit gate: VR-0001 close refused with no proof, with item 11 missing, and with no sign-off",
     "PASS exit late access: VR-0001 access recorded after sign-off added revoke item 12 and cleared the sign-off",
     "PASS exit proof replaced: VR-0001 proof on item 6 replaced after sign-off cleared the sign-off",
     "PASS exit closed: VR-0001 signed again by Lena Hoffmann [SYNTHESIZED] at 2027-01-23T09:30:00-08:00",
     "PASS access after exit: VR-0001 new access refused once the exit is closed",
-    "PASS register: VR-0002 listed; exited VR-0001 and rejected VR-0004 left out",
-    "lifecycle check: 15 of 15 PASS",
+    "PASS register: Acme vendor register: VR-0002 listed; exited VR-0001 and rejected VR-0004 left out",
+    "PASS audit columns: lifecycle rows record what was seen, who else could act, label SYNTHESIZED",
+    "lifecycle check: 17 of 17 PASS",
 ]
 
 
@@ -39,6 +42,16 @@ class LifecycleCheckTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(result.stdout.splitlines(), WANT)
         self.assertEqual({d: sorted((REPO_ROOT / d).iterdir()) for d in before}, before)
+
+    def test_eval_passes_on_the_sample_company(self):
+        env = os.environ.copy()
+        env["VENDOR_ONBOARDING_CONFIG"] = str(REPO_ROOT / "examples" / "company.sample.json")
+        result = subprocess.run([sys.executable, "-m", "scripts.lifecycle_check"],
+                                cwd=REPO_ROOT, capture_output=True, text=True, env=env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(result.stdout.splitlines()[-1].endswith("17 of 17 PASS"))
+        self.assertIn("Northwind Goods vendor register", result.stdout)
+        self.assertNotIn("Acme vendor register", result.stdout)
 
     def test_makefile_eval_runs_the_check(self):
         makefile = (REPO_ROOT / "Makefile").read_text()

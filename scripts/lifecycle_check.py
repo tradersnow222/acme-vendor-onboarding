@@ -5,7 +5,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+from scripts.approvals import audit_data_label, load_config
 from scripts.samples import load_sample
+from scripts.status import read_audit
+from scripts.tier import same_person
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -34,13 +37,27 @@ class Lifecycle:
     def script(self, module, request_id, *args, ok=True):
         return self.sh(f"scripts.{module}", "--ticket", request_id, *self.dirs, *args, ok=ok)
 
+    def line_starting(self, lines, prefix):
+        found = [line for line in lines if line.startswith(prefix)]
+        expect(len(found) == 1, f"expected one line starting {prefix!r}, saw {found}")
+        return found[0]
+
+    def signer_name(self, case):
+        config = load_config()
+        role = (config.get("lifecycle") or {}).get("exit_signoff_role") or "security"
+        approver = (config.get("approvers") or {}).get(role) or ""
+        if same_person(approver, case["signer"]):
+            return case["signer"]
+        return approver.split(",")[0].strip()
+
     def onboard(self, name):
         sample = load_sample(name)
         request_id, status = sample["request_id"], sample["expected"]["status"]
         lines = self.sh("scripts.run", name, "--dir", self.base)
-        record = shlex.split(lines[8].removeprefix("next: "))[2:9]
-        close = shlex.split(lines[9].removeprefix("then: "))[2:]
-        expect(lines[6].startswith("7. [person] Approvals: waiting on "), f"make run did not stop: {lines[6]}")
+        approvals = self.line_starting(lines, "7. [person] Approvals:")
+        record = shlex.split(self.line_starting(lines, "next: ").removeprefix("next: "))[2:9]
+        close = shlex.split(self.line_starting(lines, "then: ").removeprefix("then: "))[2:]
+        expect(approvals.startswith("7. [person] Approvals: waiting on "), f"make run did not stop: {approvals}")
         for reply in sample["approver_replies"]:
             conditions = [arg for c in reply["conditions"] for arg in ("--condition", c)]
             self.sh(*record, "--role", reply["role"], "--name", reply["approver"], "--decision", reply["decision"],
@@ -98,6 +115,14 @@ class Lifecycle:
         expect(shown[0] == "VR-0001 exit (adverse, tier medium): open" and shown[-1] == "sign-off: none", shown)
         return "VR-0001 non-owner exit refused; continue refused once the exit is open"
 
+    def due_list(self):
+        at = "2027-01-20T10:00:00-08:00"
+        lines = self.sh("scripts.review", "--due", "--at", at, "--tickets-dir", f"{self.base}/tickets")
+        want = ["due reviews and open exits: 1",
+                "VR-0001 exit open since 2027-01-20T10:00:00-08:00 (adverse)"]
+        expect(lines == want, f"due list printed {lines}")
+        return "VR-0001 exit open; VR-0002 not due"
+
     def exit_checklist(self):
         case = load_sample("zendesk")["exit_case"]
         lines = self.script("offboard", "VR-0001")
@@ -123,7 +148,8 @@ class Lifecycle:
         return f"VR-0001 close refused with no proof, with item {last} missing, and with no sign-off"
 
     def sign(self, case, at):
-        self.script("offboard", "VR-0001", "--sign", "--by", case["signer"], "--quote", case["quote"], "--at", at)
+        self.script("offboard", "VR-0001", "--sign", "--by", self.signer_name(case),
+                    "--quote", case["quote"], "--at", at)
 
     def exit_late_access(self):
         case = load_sample("zendesk")["exit_case"]
@@ -153,13 +179,14 @@ class Lifecycle:
     def exit_close(self):
         case = load_sample("zendesk")["exit_case"]
         at = case["final_signed_at"]
+        signer = self.signer_name(case)
         self.sign(case, at)
         closed = self.script("offboard", "VR-0001", "--close", "--at", at)
         expect(closed[0].endswith(f"closed at {at}"), closed[0])
-        expect(closed[-1] == f"sign-off: {case['signer']} at {at}", f"close reports an old sign-off: {closed[-1]}")
+        expect(closed[-1] == f"sign-off: {signer} at {at}", f"close reports an old sign-off: {closed[-1]}")
         shown = self.script("status", "VR-0001", "--now", at)[-1]
-        expect(shown == f"exit: closed at {at} (adverse), signed by {case['signer']}", shown)
-        return f"VR-0001 signed again by {case['signer']} at {at}"
+        expect(shown == f"exit: closed at {at} (adverse), signed by {signer}", shown)
+        return f"VR-0001 signed again by {signer} at {at}"
 
     def access_after_exit(self):
         case = load_sample("zendesk")["exit_case"]
@@ -171,10 +198,28 @@ class Lifecycle:
         return "VR-0001 new access refused once the exit is closed"
 
     def register(self):
+        company = load_config()["company_name"]
         lines = self.sh("scripts.register", "--tickets-dir", f"{self.base}/tickets")
-        want = ["Acme vendor register: 1 approved vendor(s)", load_sample("figma")["expected"]["register"]]
+        want = [f"{company} vendor register: 1 approved vendor(s)", load_sample("figma")["expected"]["register"]]
         expect(lines == want, f"register printed {lines}, expected {want}")
-        return "VR-0002 listed; exited VR-0001 and rejected VR-0004 left out"
+        return f"{company} vendor register: VR-0002 listed; exited VR-0001 and rejected VR-0004 left out"
+
+    def audit_columns(self):
+        label = audit_data_label(load_config())
+        steps = {"Access granted", "Evidence", "Contract", "Sub-processors", "Review opened",
+                 "Review decision", "Exit opened", "Exit item", "Exit sign-off", "Exit closed", "Exit checklist"}
+        seen = set()
+        for request_id in ("VR-0001", "VR-0002"):
+            for row in read_audit(request_id, f"{self.base}/runs"):
+                if row["step"] not in steps:
+                    continue
+                seen.add(row["step"])
+                expect(row.get("what_they_saw"), f"{request_id} {row['step']} has no what_they_saw")
+                expect(row.get("could_be_done_by"), f"{request_id} {row['step']} has no could_be_done_by")
+                expect(row.get("data_label") == label,
+                       f"{request_id} {row['step']} label {row.get('data_label')!r}, expected {label}")
+        expect(steps <= seen, f"missing lifecycle steps {sorted(steps - seen)}")
+        return f"lifecycle rows record what was seen, who else could act, label {label}"
 
 
 def checks(life):
@@ -187,6 +232,7 @@ def checks(life):
         ("review continue with conditions", lambda: life.review("zendesk", 0)),
         ("review exit", lambda: life.review("zendesk", 1)),
         ("exit only owner", life.exit_only_owner),
+        ("due list", life.due_list),
         ("exit checklist", life.exit_checklist),
         ("exit gate", life.exit_gate),
         ("exit late access", life.exit_late_access),
@@ -194,6 +240,7 @@ def checks(life):
         ("exit closed", life.exit_close),
         ("access after exit", life.access_after_exit),
         ("register", life.register),
+        ("audit columns", life.audit_columns),
     ]
 
 

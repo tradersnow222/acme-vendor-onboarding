@@ -30,7 +30,7 @@ def read_audit(request_id, runs_dir=RUNS_DIR):
         return list(csv.DictReader(f))
 
 
-def append_audit_row(request_id, row, runs_dir=RUNS_DIR):
+def validate_audit_row(row):
     if row.get("actor_type") not in ACTOR_TYPES:
         raise ValueError(f"actor_type must be one of {ACTOR_TYPES}: {row.get('actor_type')!r}")
     if not (row.get("actor") or "").strip():
@@ -39,6 +39,19 @@ def append_audit_row(request_id, row, runs_dir=RUNS_DIR):
         raise ValueError(f"timestamp_pt has no UTC offset: {row['timestamp_pt']!r}")
     if row.get("data_label") not in DATA_LABELS:
         raise ValueError(f"data_label must be one of {DATA_LABELS}: {row.get('data_label')!r}")
+    checked_text(" ".join(str(value) for value in row.values()))
+
+
+def audit_row(step, actor_type, actor, at, outcome, saw, also_by, label):
+    return {
+        "step": step, "actor_type": actor_type, "actor": actor, "timestamp_pt": at,
+        "what_they_saw": saw, "outcome": outcome, "est_cost": "~0",
+        "could_be_done_by": also_by, "data_label": label,
+    }
+
+
+def append_audit_row(request_id, row, runs_dir=RUNS_DIR):
+    validate_audit_row(row)
     path = audit_path(request_id, runs_dir)
     is_new = not path.exists()
     step_id = len(read_audit(request_id, runs_dir)) + 1

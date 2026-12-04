@@ -92,7 +92,7 @@
     "note": "Vendor notice: OAuth tokens for a connected app were stolen [SYNTHESIZED]",
     "opened_by": "Priya Raman [SYNTHESIZED]",
     "opened_at": "2027-01-20T10:00:00-08:00",
-    "proof_by": "Lena Hoffmann [SYNTHESIZED]",
+    "proof_by": "Priya Raman [SYNTHESIZED]",
     "proved_at": "2027-01-22T16:00:00-08:00",
     "proofs": [
       "Okta admin log 2027-01-20: Zendesk SAML app removed",

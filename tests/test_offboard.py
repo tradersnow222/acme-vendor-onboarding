@@ -47,6 +47,7 @@ class OffboardTest(unittest.TestCase):
 
     def open_case(self):
         return self.offboard("--open", "--reason", self.case["reason"], "--note", self.case["note"],
+                             "--quote", self.sample["reviews"][1]["quote"],
                              "--by", self.case["opened_by"], "--at", self.case["opened_at"])
 
     def done(self, number):
@@ -64,6 +65,8 @@ class OffboardTest(unittest.TestCase):
         opened = self.open_case()
         self.assertEqual(opened.returncode, 0, opened.stdout + opened.stderr)
         self.assertEqual(opened.stdout.splitlines()[0], "VR-0001 exit (adverse, tier medium): open")
+        self.assertEqual(read_ticket("VR-0001", self.tickets_dir)["exit"]["opened_quote"],
+                         self.sample["reviews"][1]["quote"])
         checklist = [line.split("] ", 1)[1] for line in opened.stdout.splitlines()[1:-1]]
         self.assertEqual(checklist, self.case["expected_checklist"])
 
@@ -226,6 +229,53 @@ class OffboardTest(unittest.TestCase):
         result = self.open_case()
         self.assertEqual(result.stdout, "VR-0001: not recorded: only an approved, closed ticket can exit\n")
         self.assertNotIn("exit", read_ticket("VR-0001", self.tickets_dir))
+
+    def test_a_blank_quote_and_a_missing_owner_do_not_open_an_exit(self):
+        blank = self.offboard("--open", "--reason", "normal", "--quote", "   ",
+                              "--by", self.case["opened_by"], "--at", self.case["opened_at"])
+        self.assertEqual(blank.stdout, "VR-0001: not recorded: the owner's exact words are required\n")
+        ticket = read_ticket("VR-0001", self.tickets_dir)
+        ticket["intake"]["business_owner"]["value"] = " "
+        write_ticket(ticket, "VR-0001", self.tickets_dir)
+        missing = self.open_case()
+        self.assertEqual(missing.stdout, "VR-0001: not recorded: no business owner on this ticket; record one first\n")
+        self.assertNotIn("KeyError", missing.stdout + missing.stderr)
+        self.assertNotIn("exit", read_ticket("VR-0001", self.tickets_dir))
+
+    def test_proof_and_sign_off_reject_bots_placeholders_strangers_and_the_sole_prover(self):
+        self.assertEqual(self.open_case().returncode, 0)
+        grok = self.offboard("--done", "1", "--proof", "Okta admin log", "--by", "Grok",
+                             "--at", self.case["proved_at"])
+        self.assertEqual(grok.stdout, "VR-0001: not recorded: not a named person: 'Grok'\n")
+        placeholder = self.offboard("--done", "1", "--proof", ".", "--by", self.case["proof_by"],
+                                    "--at", self.case["proved_at"])
+        self.assertEqual(placeholder.stdout, "VR-0001: not recorded: proof needs a real record, not a placeholder\n")
+        stranger = self.offboard("--done", "1", "--proof", "Okta admin log", "--by", "Random Person",
+                                 "--at", self.case["proved_at"])
+        self.assertEqual(stranger.stdout,
+                         "VR-0001: not recorded: not a person who can record exit proof: Random Person\n")
+        self.assertIsNone(read_ticket("VR-0001", self.tickets_dir)["exit"]["items"][0]["proof"])
+        early = self.offboard("--done", "1", "--proof", self.case["proofs"][0], "--by", self.case["proof_by"],
+                              "--at", "2026-11-01T10:00:00-08:00")
+        self.assertIn("before the last recorded time", early.stdout)
+        for number in range(1, 12):
+            self.assertEqual(self.done(number).returncode, 0)
+        words = self.offboard("--sign", "--by", self.case["signer"], "--quote", ".", "--at", self.case["signed_at"])
+        self.assertEqual(words.stdout, "VR-0001: not recorded: sign-off needs the signer's exact words\n")
+        config = load_config()
+        role = config["lifecycle"]["exit_signoff_role"]
+        other = self.offboard("--sign", "--by", "Random Person", "--quote", self.case["quote"],
+                              "--at", self.case["signed_at"])
+        self.assertEqual(other.stdout, "VR-0001: not recorded: exit sign-off must be the "
+                         f"{role} approver ({config['approvers'][role]})\n")
+        ticket = read_ticket("VR-0001", self.tickets_dir)
+        for item in ticket["exit"]["items"]:
+            item["by"] = self.case["signer"]
+        write_ticket(ticket, "VR-0001", self.tickets_dir)
+        sole = self.offboard("--sign", "--by", self.case["signer"], "--quote", self.case["quote"],
+                             "--at", self.case["signed_at"])
+        self.assertEqual(sole.stdout, "VR-0001: not recorded: the person who recorded every proof cannot also sign\n")
+        self.assertIsNone(read_ticket("VR-0001", self.tickets_dir)["exit"]["signed_off"])
 
 
 if __name__ == "__main__":
