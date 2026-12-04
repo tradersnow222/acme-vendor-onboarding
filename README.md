@@ -1,12 +1,101 @@
 # Vendor onboarding
 
-A company can fork this repo and run vendor onboarding on its own machine: check intake, open a ticket, launch a research pack, route an approval, and record the decision. No extra services. Python 3.9 or newer and the standard library only.
+A local record for a vendor request, from the first ask through a later review and an exit.
 
-Acme is a demo company with synthesized people. `config/company.json` and `data/samples/` ship filled with those demo values.
+## Problems this covers
 
-To run one review with your own company, follow [PILOT.md](PILOT.md).
+- Requests arrive by chat or email and get approved in a thread.
+- Later nobody can show who said yes or what they read.
+- Intake is incomplete, so the request stalls.
+- After the contract starts, a security report expires or a renewal comes up and nobody opens a review.
+- When the vendor should be turned off, the list of what it can still reach is missing, and nobody can prove access was removed.
 
-## Quickstart
+## How this solves it
+
+Each request follows one path. A person runs each check. Nothing sends a reminder when a review is due.
+
+1. Ask. The script checks five intake fields and will not route an incomplete request. (script)
+2. Research. A model reads the vendor's public pages, and a script checks the pack. (model, then script)
+3. Approve. The script asks the manager, and security when your config says the vendor would hold customer or personal data. A person decides in their own words. (script, then person)
+4. Watch. A person runs a review check on the schedule you set, or earlier when evidence, a renewal, a sub-processor change, or an incident says to look. The business owner decides to continue or leave. (person, then script, then person)
+5. Exit. The owner opens an exit. Each recorded access becomes a revoke line. Close waits for proof on every line and a signature. (person, then script)
+
+## Who it is for
+
+A good fit if:
+
+- Vendor requests live in chat or email, and later nobody can say who approved them.
+- You want the same record for a new vendor, a review, and an exit.
+- A manager should see every request, and security should see the ones that would hold customer or personal data.
+- You can run Python 3.9 or newer on a machine you control.
+
+Probably not a fit if:
+
+- You need Jira, ServiceNow, or a vendor portal as the system of record. Tickets here are JSON files on disk.
+- You need the bot to approve or to sign. It will not.
+- You need to open a ticket by typing a new request. `python3 -m scripts.ticket` reads a JSON file already in `data/samples/`.
+
+Acme is a demo company with synthesized people. `config/company.json` and `data/samples/` ship filled with those demo values. To run one review with your own company, follow [PILOT.md](PILOT.md).
+
+## Three scenarios
+
+The people and the pilot details below are synthesized. The vendors are real companies. Pack facts in the samples come from public pages.
+
+<details><summary>A design lead asks for a design tool</summary>
+
+Marcus Bell [SYNTHESIZED], a product design lead, asks for a 90-day Figma pilot. The work is internal mockups with placeholder data, about 5 seats, and no customer records.
+
+The five intake fields are in the first message, so there is no follow-up. Research uses public pages. The pack says this pilot would not hold customer data, so the route is the manager only. The manager approves the same day, and the script records the quote "Approved for 90 days, 5 seats."
+
+That is sample `figma` (`VR-0002`). The commands are in "Run one vendor end to end" below.
+
+</details>
+
+<details><summary>A security report expires and a new sub-processor appears</summary>
+
+Priya Raman [SYNTHESIZED] owns a Zendesk pilot that holds customer support email. Months later the SOC 2 report on file has expired, the renewal notice date is close, and the public sub-processor list has a new name.
+
+A person runs `python3 -m scripts.review --ticket VR-0001 --check` and passes today's sub-processor names. The check opens a review and lists those reasons. Priya decides to keep Zendesk. She says so in her own words, with a condition that a new report or a bridge letter arrives by a date she names.
+
+The script stores her words and the condition on that review. It does not assign the condition to anyone, and it does not remind them later. If the report is still expired, the next check can open another review. Nothing in the daily digest lists a due review. A person has to run the check.
+
+That is the first review on sample `zendesk` (`VR-0001`).
+
+</details>
+
+<details><summary>A vendor reports stolen tokens and you leave</summary>
+
+The same vendor then sends a notice that OAuth tokens for a connected app were stolen. Priya, the business owner, opens an adverse exit. Only she can open it.
+
+The checklist has one revoke line for each access already recorded: the SSO app, the OAuth scopes, the API token, and the Slack integration. It also asks for data return, the contract notice, and the extra lines your config adds for that tier and for an adverse exit.
+
+The business owner or a configured approver marks each line with where the proof is. The approver for `lifecycle.exit_signoff_role` then signs, in their own words. Security is that role when the key is absent. `--close` is refused until every line has proof and the signature matches the checklist as it stands. Access added while the case is open adds a revoke line and clears the signature, so someone signs the list again.
+
+On the Zendesk sample, Priya records the proof and Lena Hoffmann signs. If one person recorded every proof, that person cannot also sign.
+
+That is the exit case on sample `zendesk`.
+
+</details>
+
+## What the bot never does
+
+- It never approves a vendor.
+- It never signs an exit.
+- It never stores bank details, a tax ID, an SSN, a password, or an API key value. A note such as "W-9 received" is the substitute. Record an API key by its name.
+
+The script records a decision or a signature a named person already gave. It does not decide for them.
+
+## Try the demo
+
+`make run SAMPLE=figma` follows the Figma sample until the approvers and stops. `make eval` runs the samples through approve, reject, review, and exit with the real scripts. On the shipped Acme config, and with `VENDOR_ONBOARDING_CONFIG` set to `examples/company.sample.json`, it ends with `lifecycle check: 17 of 17 PASS`. That count is 17 steps in one order. No model is graded. The register step uses `company_name` from the config.
+
+## The rest, when you need it
+
+<details><summary>Set it up for your company</summary>
+
+A company can fork this repo and run vendor onboarding on its own machine: check intake, open a ticket, launch a research pack, route an approval, and record the decision. The same scripts then record access, a review, and an exit. No extra services. Python 3.9 or newer and the standard library only.
+
+### Quickstart
 
 Prerequisites: Python 3.9 or newer, git, and make. No pip installs. Run every command from the repo root.
 
@@ -28,13 +117,24 @@ The sample walk below needs none of them. Slack and email notices stay off until
 Edit `config/company.json`:
 
 - `company_name`
-- `approvers` — one string per role: `Name [SYNTHESIZED], Title`. Include manager, security, and any other role you use.
-- `approver_emails` — optional address per role, used when email notices are on. The demo uses `@example.com` placeholders.
-- `always_route` — roles that always approve. The demo is `["manager"]`. Add a role here when it should approve every vendor.
-- `stale_after_hours` — hours of silence before a nudge. Silence is never a yes.
-- `data_sensitivity` — which intake field and pack flag add `security_role`. The demo adds security when `touches_customer_data` is true or the pack flag `r3_shows_personal_data` is true.
+- `approvers`. One string per role: `Name [SYNTHESIZED], Title`. Include manager, security, and any other role you use.
+- `approver_emails`. Optional address per role, used when email notices are on. The demo uses `@example.com` placeholders.
+- `always_route`. Roles that always approve. The demo is `["manager"]`. Add a role here when it should approve every vendor.
+- `stale_after_hours`. Hours of silence before a nudge. Silence is never a yes.
+- `data_sensitivity`. Which intake field and pack flag add `security_role`. The demo adds security when `touches_customer_data` is true or the pack flag `r3_shows_personal_data` is true.
+- `lifecycle`. Review schedule and exit checklist. `review_months` is the months between reviews for each tier (demo: 24 for low, 12 for medium and high), counted from approval or the last continue. `renewal_lead_days` is how many days before the contract notice date a check opens a review early (demo: 30). `offboarding_by_tier` and `offboarding_adverse` are extra exit lines. `exit_signoff_role` is who signs an exit. When that key is absent, the role is security. On the Acme demo that person is Lena Hoffmann. On the Northwind sample that person is Evan Cho. Evidence dates are not in this file. Record them on the ticket with `vendor_record --evidence` (the report name, the date it was issued, and the date it expires). An expired date is one reason a check opens a review. If `lifecycle` is missing, the scripts fall back with no warning: tier medium, 12 months, 30 days, and no extra exit lines.
 
-### One vendor, using the Figma sample
+`examples/company.sample.json` has a `_comments` note on each of these. Scripts ignore `_comments`.
+
+Rows written for access, evidence, a contract, sub-processors, a review, and an exit take `people_label` from the config when that label is PUBLIC, SYNTHESIZED, or ASSUMPTION. Approval, close-out, and withdraw still write `SYNTHESIZED`. Close-out and withdraw leave out what was seen and who else could do the step.
+
+A ticket is created from a sample name (`figma`, `zendesk`, `asana`, `otter`). There is no command that turns a fresh sentence into a ticket. To practice with another vendor, copy a file in `data/samples/`, keep the same JSON shape, and pass its short name to `python3 -m scripts.ticket`.
+
+`make test` checks the shipped Acme demo. `make eval` is 17 of 17 on that demo and on `examples/company.sample.json`. The register step uses `company_name` from the config.
+
+</details>
+
+<details><summary>Run one vendor end to end</summary>
 
 The sample start date is 2026-10-26, so these commands pin the clock to 2026-10-09. Research stays a dry run. The pack is the committed sample, loaded through `--reply-file`.
 
@@ -76,9 +176,15 @@ python3 -m scripts.vendor_record --ticket VR-0002 --by "Marcus Bell [SYNTHESIZED
   --contract 2027-01-24 30
 ```
 
-Record an API key by its name, never the key itself.
+Record an API key by its name, never the key itself. The access kinds the script accepts are `sso_app`, `oauth_scope`, `api_key`, and `integration`.
 
-## Periodic review
+The sample decision times are 2026-10-09. A ticket created on a later day and closed at that sample time can show a negative days-open. The recorded decision is still `approved`.
+
+Tickets land in `tickets/`, packs in `packs/`, and the audit log at `runs/<id>/audit.csv`. See [DATA-HANDLING.md](DATA-HANDLING.md). The longer demo writeup is in [INTERVIEW.md](INTERVIEW.md).
+
+</details>
+
+<details><summary>Keep a vendor: review and register</summary>
 
 `python3 -m scripts.review --ticket <id> --check` opens a review when one is due. The schedule is `lifecycle.review_months` by tier in the config (demo: 24 months for low, 12 for medium and high), counted from approval or the last review. A check opens the review early when:
 
@@ -89,29 +195,48 @@ Record an API key by its name, never the key itself.
 
 Only the business owner records the outcome, in their own words: `--decide continue`, `continue_with_conditions` (with `--condition`), or `exit` (with `--reason normal|adverse`). An exit opens the offboarding case. Once an exit case exists, every review decision is refused.
 
+A condition on `continue_with_conditions` is stored on that review. The status view does not chase it. If the evidence is still expired, or the renewal window is still open, the next `--check` can open another review. `digest` and `stale_check` do not list due reviews. `python3 -m scripts.review --due` reads the tickets and writes nothing. It lists open exits, reviews already open, and reviews whose scheduled date is today or earlier. It does not list an expired report or a renewal on its own. Those show up only when the schedule is due or a review is already open.
+
 `python3 -m scripts.register` lists every approved vendor that has not exited, with its tier, owner, next review date, and renewal date.
 
-`make eval` drives the samples through the whole lifecycle with the real scripts in a scratch folder. It covers a real approve, a real reject, reviews ending in continue and in exit, and an exit case that stays open until every proof and the sign-off are in, even when access is added or a proof is replaced after signing. A non-owner cannot open an exit, and a review cannot be decided once an exit exists. It ends with `lifecycle check: 15 of 15 PASS`.
+`make eval` drives the samples through the whole lifecycle with the real scripts in a scratch folder. It covers a real approve, a real reject, reviews ending in continue and in exit, a due list, and an exit case that stays open until every proof and the sign-off are in, even when access is added or a proof is replaced after signing. A non-owner cannot open an exit, and a review cannot be decided once an exit exists. It ends with `lifecycle check: 17 of 17 PASS` on the shipped Acme config and on `examples/company.sample.json`. The register step uses `company_name` from the config. It does not grade a model. An approval is recorded only when the name is the person already on the route. Exit sign-off is recorded only from the approver for `lifecycle.exit_signoff_role` (security when that key is absent). On the Acme demo that signer is Lena Hoffmann. On the Northwind sample that signer is Evan Cho.
 
-## Offboarding
+</details>
 
-`python3 -m scripts.offboard --ticket <id> --open --reason normal|adverse --by <name>` opens an exit case on an approved vendor. Only the business owner can open it. The checklist has one revoke item per recorded access entry, data return or deletion, and the contract notice. `lifecycle.offboarding_by_tier` in the config adds items by tier, and `offboarding_adverse` adds items for an adverse exit. Each item needs `--done <n> --proof <where the proof is>` from a named person. After that, a named person signs with `--sign --quote <their words>`. `--close` refuses until every item has proof and the sign-off is in. Access recorded while the case is open adds a revoke item, and any new item or changed proof clears the sign-off, so a named person must sign the checklist as it stands. Access cannot be recorded once the case is closed. The bot never signs.
+<details><summary>End a vendor: offboarding</summary>
 
-The sample decision times are 2026-10-09. A ticket created on a later day and closed at that sample time can show a negative days-open. The recorded decision is still `approved`.
+1. Open. `python3 -m scripts.offboard --ticket <id> --open --reason normal|adverse --by <name> --quote <the owner's words>` opens an exit case on an approved vendor. Only the business owner can open it. The checklist has one revoke item per recorded access entry, data return or deletion, and the contract notice. `lifecycle.offboarding_by_tier` in the config adds items by tier, and `offboarding_adverse` adds items for an adverse exit.
+2. Prove. The business owner or a configured approver records each item with `--done <n> --proof <where the proof is>`.
+3. Sign. The approver for `lifecycle.exit_signoff_role` signs with `--sign --quote <their words>`. Security is that role when the key is absent. If one person recorded every proof, that person cannot also sign. The bot never signs.
+4. Close. `--close` refuses until every item has proof and the sign-off is in. Access recorded while the case is open adds a revoke item, and any new item or changed proof clears the sign-off, so the signer signs the checklist as it stands. Access cannot be recorded once the case is closed.
 
-Tickets land in `tickets/`, packs in `packs/`, and the audit log at `runs/<id>/audit.csv`. See [DATA-HANDLING.md](DATA-HANDLING.md). The longer demo writeup is in [INTERVIEW.md](INTERVIEW.md).
+</details>
 
-## Tiering
+<details><summary>Risk tiers and auto-decisions</summary>
 
 `config/company.json` holds a tiering policy the company sets, under `tiering`. The script applies the triggers, score bands, routes, and lists in that file.
 
+<details><summary>Inherent risk and residual risk</summary>
+
 Inherent risk picks the route. Residual risk is the named person's accept, reject, or conditions. A SOC 2 report does not drop the tier.
+
+</details>
+
+<details><summary>Questions, sanctions, and what raises the tier</summary>
 
 The five intake fields still gate the request. Tiering adds 11 factual questions (purpose, data, AI training, SSO or OAuth, access, impact, spend, country, subprocessors, and a named budget owner). The script never asks the requester to name a tier. The bot runs the sanctions screen from the lists in the config. It does not call the network.
 
 Any one hard trigger blocks Low. Blank, missing, or "not sure" on the data questions moves the ticket up. Medium triggers are configurable (`enabled` true or false), not only the spend threshold. High adds Legal and Privacy. Spend at or over `spend_threshold` (demo default 10000) is at least Medium.
 
+</details>
+
+<details><summary>The low fast lane</summary>
+
 Low is a fast lane: one named approver who is not the requester, and a clock. `fast_lane_hours` defaults to `stale_after_hours` (20 in the Acme demo). The research note of 2 business days is unverified; set `fast_lane_hours` to 48 to use two 24-hour days. When the clock runs out, the ticket escalates to Security. Silence is not a yes, and a timeout never auto-approves.
+
+</details>
+
+<details><summary>Auto-decide, the kill switch, and undo</summary>
 
 Before any auto-approve or auto-reject, two checks the company configures re-read the evidence file (`runs/<id>/evidence.json`: each intake answer, the sanctions result, and which vendor docs were checked). They do not see the triage notes. They look for contradictions, such as OAuth scopes or a privacy policy that describe data the intake said was absent. Each writes PASS or FAIL, pinned to a hash of that snapshot. If the answers or the docs change, those verdicts are void and the check runs again.
 
@@ -123,6 +248,22 @@ Re-check with `python3 -m scripts.tier --ticket <id> --renew` or new `--answer` 
 
 Every verdict, evidence hash, and verifier reason is a row in the audit CSV. A wrong call has one undo: `python3 -m scripts.tier --ticket <id> --revert`. Then add the missed fact to `tiering` and a case in `data/samples/tier-cases.json` with a test, so the same miss fails the suite next time.
 
+</details>
+
+</details>
+
+<details><summary>Data handling and what not to type</summary>
+
+Tickets land in `tickets/`, packs in `packs/`, and the audit log at `runs/<id>/audit.csv`. See [DATA-HANDLING.md](DATA-HANDLING.md). Do not type bank details, a tax ID, an SSN, a password, or an API key value. The longer demo writeup is in [INTERVIEW.md](INTERVIEW.md).
+
+</details>
+
+<details><summary>What is not built yet</summary>
+
 Later, and not in this version: a hash-chained audit file, a business-day calendar, a live sanctions pull, reading scope out of the research pack, a fourth tier, a formal waiver, near-threshold sampling, and SIG/CAIQ tracking.
+
+Also not built: a connector to Jira or ServiceNow, a way to reassign the business owner, and a ticket created from anything other than a sample file in `data/samples/`.
+
+</details>
 
 Built by Matt Snow on Grok Bot.
