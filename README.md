@@ -78,6 +78,21 @@ python3 -m scripts.vendor_record --ticket VR-0002 --by "Marcus Bell [SYNTHESIZED
 
 Record an API key by its name, never the key itself.
 
+## Periodic review
+
+`python3 -m scripts.review --ticket <id> --check` opens a review when one is due. The schedule is `lifecycle.review_months` by tier in the config (demo: 24 months for low, 12 for medium and high), counted from approval or the last review. A check opens the review early when:
+
+- evidence has expired;
+- the renewal notice date is within `renewal_lead_days`;
+- the sub-processor names passed with `--subprocessor` differ from the snapshot saved with `vendor_record --subprocessor`;
+- an `--incident` is given.
+
+Only the business owner records the outcome, in their own words: `--decide continue`, `continue_with_conditions` (with `--condition`), or `exit` (with `--reason normal|adverse`). An exit opens the offboarding case.
+
+`python3 -m scripts.register` lists every approved vendor that has not exited, with its tier, owner, next review date, and renewal date.
+
+`make eval` drives the samples through the whole lifecycle with the real scripts in a scratch folder. It covers a real approve, a real reject, reviews ending in continue and in exit, and an exit case that stays open until every proof and the sign-off are in. It ends with `lifecycle check: 11 of 11 PASS`.
+
 ## Offboarding
 
 `python3 -m scripts.offboard --ticket <id> --open --reason normal|adverse --by <name>` opens an exit case on an approved vendor. Only the business owner can open it. The checklist has one revoke item per recorded access entry, data return or deletion, and the contract notice. `lifecycle.offboarding_by_tier` in the config adds items by tier, and `offboarding_adverse` adds items for an adverse exit. Each item needs `--done <n> --proof <where the proof is>` from a named person. After that, a named person signs with `--sign --quote <their words>`. `--close` refuses until every item has proof and the sign-off is in. Access recorded while the case is open adds a revoke item, and any new item or changed proof clears the sign-off, so a named person must sign the checklist as it stands. Access cannot be recorded once the case is closed. The bot never signs.
