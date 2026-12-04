@@ -91,6 +91,34 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(self.check(self.first).stdout,
                          "VR-0001: not recorded: vendor is exiting since 2027-01-20T10:00:00-08:00\n")
 
+    def test_an_open_review_cannot_be_decided_once_an_exit_exists(self):
+        self.assertEqual(self.check(self.second).returncode, 0)
+        owner = self.sample["expected"]["intake"]["fields"]["business_owner"]["value"]
+        ticket_bytes = ticket_path("VR-0001", self.tickets_dir).read_bytes()
+        audit_bytes = audit_path("VR-0001", self.runs_dir).read_bytes()
+        refused = self.cli("offboard", "--open", "--reason", "normal", "--by", "Random Person",
+                           "--at", self.second["decided_at"])
+        self.assertEqual(refused.returncode, 1)
+        self.assertEqual(refused.stdout, f"VR-0001: not recorded: only the business owner ({owner}) can open an exit\n")
+        self.assertEqual(ticket_path("VR-0001", self.tickets_dir).read_bytes(), ticket_bytes)
+        self.assertEqual(audit_path("VR-0001", self.runs_dir).read_bytes(), audit_bytes)
+
+        opened = self.cli("offboard", "--open", "--reason", self.second["reason"], "--note", self.second["incident"],
+                          "--by", self.second["by"], "--at", self.second["decided_at"])
+        self.assertEqual(opened.returncode, 0, opened.stdout + opened.stderr)
+        ticket_bytes = ticket_path("VR-0001", self.tickets_dir).read_bytes()
+        audit_bytes = audit_path("VR-0001", self.runs_dir).read_bytes()
+        for decision in ("continue", "continue_with_conditions", "exit"):
+            with self.subTest(decision=decision):
+                result = self.cli("review", "--decide", decision, "--by", self.second["by"],
+                                  "--quote", "Keep it.", "--at", self.second["decided_at"])
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, "VR-0001: not recorded: vendor is exiting since "
+                                                f"{self.second['decided_at']}\n")
+                self.assertEqual(ticket_path("VR-0001", self.tickets_dir).read_bytes(), ticket_bytes)
+                self.assertEqual(audit_path("VR-0001", self.runs_dir).read_bytes(), audit_bytes)
+        self.assertIsNone(read_ticket("VR-0001", self.tickets_dir)["reviews"][-1]["decision"])
+
     def test_no_review_before_any_trigger(self):
         result = self.cli("review", "--check", "--at", "2026-11-03T09:00:00-08:00")
         self.assertEqual(result.stdout, "VR-0001: no review due; next review 2027-10-09\n")

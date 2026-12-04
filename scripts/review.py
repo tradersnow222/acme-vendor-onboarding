@@ -95,6 +95,7 @@ def check(ticket, at, config, subprocessors=(), incident=""):
 
 
 def decide(ticket, decision, by, quote, conditions, reason, note, at, config):
+    active_vendor(ticket)
     require_named_person(by)
     review = open_review(ticket)
     if not review:

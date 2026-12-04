@@ -82,6 +82,22 @@ class Lifecycle:
             expect(decided.endswith(f"next review {review['expected_next_review']}"), decided)
         return f"{request_id} {len(review['expected_reasons'])} trigger(s); " + decided.split(": ", 1)[1]
 
+    def exit_only_owner(self):
+        sample = load_sample("zendesk")
+        case, review = sample["exit_case"], sample["reviews"][1]
+        owner = sample["expected"]["intake"]["fields"]["business_owner"]["value"]
+        refused = self.script("offboard", "VR-0001", "--open", "--reason", "normal", "--by", "Random Person",
+                              "--at", case["opened_at"], ok=False)
+        expect(refused == [f"VR-0001: not recorded: only the business owner ({owner}) can open an exit"],
+               f"non-owner opened the exit: {refused}")
+        refused = self.script("review", "VR-0001", "--decide", "continue", "--by", review["by"],
+                              "--quote", "Keep it.", "--at", review["decided_at"], ok=False)
+        expect(refused == [f"VR-0001: not recorded: vendor is exiting since {case['opened_at']}"],
+               f"continue recorded after the exit opened: {refused}")
+        shown = self.script("offboard", "VR-0001")
+        expect(shown[0] == "VR-0001 exit (adverse, tier medium): open" and shown[-1] == "sign-off: none", shown)
+        return "VR-0001 non-owner exit refused; continue refused once the exit is open"
+
     def exit_checklist(self):
         case = load_sample("zendesk")["exit_case"]
         lines = self.script("offboard", "VR-0001")
@@ -170,6 +186,7 @@ def checks(life):
         ("review continue", lambda: life.review("figma", 0)),
         ("review continue with conditions", lambda: life.review("zendesk", 0)),
         ("review exit", lambda: life.review("zendesk", 1)),
+        ("exit only owner", life.exit_only_owner),
         ("exit checklist", life.exit_checklist),
         ("exit gate", life.exit_gate),
         ("exit late access", life.exit_late_access),

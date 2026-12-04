@@ -19,6 +19,7 @@ WANT = [
     "Priya Raman [SYNTHESIZED]; next review 2028-01-04",
     "PASS review exit: VR-0001 3 trigger(s); review decision exit by Priya Raman [SYNTHESIZED]; "
     "exit case opened (adverse, 11 checklist items)",
+    "PASS exit only owner: VR-0001 non-owner exit refused; continue refused once the exit is open",
     "PASS exit checklist: VR-0001 11 items, one per recorded access plus tier and adverse items",
     "PASS exit gate: VR-0001 close refused with no proof, with item 11 missing, and with no sign-off",
     "PASS exit late access: VR-0001 access recorded after sign-off added revoke item 12 and cleared the sign-off",
@@ -26,7 +27,7 @@ WANT = [
     "PASS exit closed: VR-0001 signed again by Lena Hoffmann [SYNTHESIZED] at 2027-01-23T09:30:00-08:00",
     "PASS access after exit: VR-0001 new access refused once the exit is closed",
     "PASS register: VR-0002 listed; exited VR-0001 and rejected VR-0004 left out",
-    "lifecycle check: 14 of 14 PASS",
+    "lifecycle check: 15 of 15 PASS",
 ]
 
 

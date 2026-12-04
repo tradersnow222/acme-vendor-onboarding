@@ -87,11 +87,11 @@ Record an API key by its name, never the key itself.
 - the sub-processor names passed with `--subprocessor` differ from the snapshot saved with `vendor_record --subprocessor`;
 - an `--incident` is given.
 
-Only the business owner records the outcome, in their own words: `--decide continue`, `continue_with_conditions` (with `--condition`), or `exit` (with `--reason normal|adverse`). An exit opens the offboarding case.
+Only the business owner records the outcome, in their own words: `--decide continue`, `continue_with_conditions` (with `--condition`), or `exit` (with `--reason normal|adverse`). An exit opens the offboarding case. Once an exit case exists, every review decision is refused.
 
 `python3 -m scripts.register` lists every approved vendor that has not exited, with its tier, owner, next review date, and renewal date.
 
-`make eval` drives the samples through the whole lifecycle with the real scripts in a scratch folder. It covers a real approve, a real reject, reviews ending in continue and in exit, and an exit case that stays open until every proof and the sign-off are in, even when access is added or a proof is replaced after signing. It ends with `lifecycle check: 14 of 14 PASS`.
+`make eval` drives the samples through the whole lifecycle with the real scripts in a scratch folder. It covers a real approve, a real reject, reviews ending in continue and in exit, and an exit case that stays open until every proof and the sign-off are in, even when access is added or a proof is replaced after signing. A non-owner cannot open an exit, and a review cannot be decided once an exit exists. It ends with `lifecycle check: 15 of 15 PASS`.
 
 ## Offboarding
 
