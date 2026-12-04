@@ -32,7 +32,6 @@ Probably not a fit if:
 - You need Jira, ServiceNow, or a vendor portal as the system of record. Tickets here are JSON files on disk.
 - You need the bot to approve or to sign. It will not.
 - You need to open a ticket by typing a new request. `python3 -m scripts.ticket` reads a JSON file already in `data/samples/`.
-- You need `make test` or `make eval` to pass after you rename the company. Those commands check the shipped Acme demo.
 
 Acme is a demo company with synthesized people. `config/company.json` and `data/samples/` ship filled with those demo values. To run one review with your own company, follow [PILOT.md](PILOT.md).
 
@@ -128,6 +127,8 @@ Edit `config/company.json`:
 Audit rows the scripts write are labeled `SYNTHESIZED`. `people_label` in the config is a note for you. The scripts do not read it.
 
 A ticket is created from a sample name (`figma`, `zendesk`, `asana`, `otter`). There is no command that turns a fresh sentence into a ticket. To practice with another vendor, copy a file in `data/samples/`, keep the same JSON shape, and pass its short name to `python3 -m scripts.ticket`.
+
+`make test` and `make eval` check the shipped Acme demo. On main today, the register step looks for `Acme vendor register`. A different `company_name` makes that step fail. That is a limit of these proof commands.
 
 </details>
 
