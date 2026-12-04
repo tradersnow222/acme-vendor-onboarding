@@ -136,7 +136,7 @@ def build_status(ticket, audit_rows, now):
     warning = condition_warning(ticket, now)
     if warning:
         status["condition_warning"] = warning
-    for key in ("access", "evidence", "contract"):
+    for key in ("access", "evidence", "contract", "exit"):
         if ticket.get(key):
             status[key] = ticket[key]
     if ticket.get("evidence"):
@@ -187,6 +187,14 @@ def format_status(request_id, status):
     if status.get("contract"):
         c = status["contract"]
         lines.append(f"contract: term ends {c['term_end']}, notice {c['notice_days']} days")
+    case = status.get("exit")
+    if case and case["closed_at"]:
+        lines.append(f"exit: closed at {case['closed_at']} ({case['reason']}), signed by {case['signed_off']['name']}")
+    elif case:
+        done = sum(bool(item["proof"]) for item in case["items"])
+        signed = case["signed_off"]["name"] if case["signed_off"] else "none"
+        lines.append(f"exit: open ({case['reason']}), {done} of {len(case['items'])} items with proof, "
+                     f"sign-off: {signed}")
     return "\n".join(lines)
 
 

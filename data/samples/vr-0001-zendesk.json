@@ -49,6 +49,54 @@
     "evidence": [["SOC 2 Type II report", "2025-12-31", "2026-12-31"], ["Penetration test summary", "2026-03-15", "2027-03-15"]],
     "contract": ["2027-01-31", "30"]
   },
+  "exit_case": {
+    "label": "SYNTHESIZED (the incident, proofs and sign-off are made up for the demo)",
+    "reason": "adverse",
+    "note": "Vendor notice: OAuth tokens for a connected app were stolen [SYNTHESIZED]",
+    "opened_by": "Priya Raman [SYNTHESIZED]",
+    "opened_at": "2027-01-20T10:00:00-08:00",
+    "proof_by": "Lena Hoffmann [SYNTHESIZED]",
+    "proved_at": "2027-01-22T16:00:00-08:00",
+    "proofs": [
+      "Okta admin log 2027-01-20: Zendesk SAML app removed",
+      "Zendesk OAuth client list 2027-01-20: read grant deleted",
+      "Zendesk OAuth client list 2027-01-20: write grant deleted",
+      "Zendesk API token page 2027-01-20: acme-support-sync token revoked",
+      "Slack app directory 2027-01-20: Zendesk app uninstalled",
+      "Zendesk letter 2027-01-22: account data deleted",
+      "Notice of termination emailed to Zendesk legal 2027-01-20",
+      "Email forwarding to Zendesk turned off 2027-01-20",
+      "Zendesk billing page 2027-01-20: auto-renew off",
+      "Shared support inbox password rotated 2027-01-20",
+      "Zendesk audit log export reviewed 2027-01-21: no bulk export found"
+    ],
+    "signer": "Lena Hoffmann [SYNTHESIZED]",
+    "quote": "Every Zendesk grant is revoked and the deletion letter is on file. Signed.",
+    "signed_at": "2027-01-22T16:30:00-08:00",
+    "expected_checklist": [
+      "Revoke sso_app Zendesk SAML app in Acme Okta",
+      "Revoke oauth_scope read",
+      "Revoke oauth_scope write",
+      "Revoke api_key acme-support-sync token",
+      "Revoke integration Slack for Zendesk",
+      "Return or delete the vendor's copy of our data",
+      "Log contract notice (term ends 2027-01-31, notice 30 days)",
+      "Stop data flows and integrations",
+      "Cancel the renewal",
+      "Rotate every credential the vendor could reach",
+      "Review logs for data the vendor took"
+    ],
+    "late_access": {
+      "access": ["integration", "Zendesk app for Salesforce"],
+      "by": "Priya Raman [SYNTHESIZED]",
+      "at": "2027-01-22T16:40:00-08:00",
+      "proof": "Salesforce installed packages 2027-01-22: Zendesk app removed",
+      "proved_at": "2027-01-22T17:00:00-08:00",
+      "signed_at": "2027-01-22T17:10:00-08:00"
+    },
+    "replaced_proof": {"item": 6, "proof": "Zendesk letter 2027-01-23: sandbox data deleted too", "at": "2027-01-23T09:00:00-08:00"},
+    "final_signed_at": "2027-01-23T09:30:00-08:00"
+  },
   "expected": {
     "intake": {
       "after_first_message": {

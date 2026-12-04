@@ -18,6 +18,7 @@ Vendors are real public companies. Every Acme person, message, time, and approve
 - `messages`: the conversation in order. `round` 0 is the first request; round 1 is the bot's follow-up and the reply.
 - `approver_replies`: each approver's synthesized decision and words. `make run` does not replay them. It stops waiting on the approvers, and the decision is recorded with `scripts.record_approval` (see `tests/test_run.py`).
 - `vendor_record` (Zendesk only): synthesized access granted, evidence dates, and contract term for `scripts.vendor_record`.
+- `exit_case` (Zendesk only): a synthesized adverse exit with one proof per checklist item and a named sign-off, for `scripts.offboard`.
 - `expected`: what the scripts should produce.
   - `intake`: which fields to ask for, confirm, or fill from research after the first message; rounds used; the final five fields, each with `value`, `raw_text`, `from` (requester or research), and `confirmed`.
   - `pack`: all three samples carry a full pack (rows R1 to R11, each with `source_urls`, `checked_date`, and `status` = found or not_found). The Zendesk pack was hand-run. The Figma and Asana packs were fetched by a cloud agent; their fetch logs are `vr-0002-figma-fetch-log.csv` and `vr-0003-asana-fetch-log.csv`.
