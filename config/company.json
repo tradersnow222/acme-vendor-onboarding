@@ -69,6 +69,15 @@
     },
     "score": {"data_public_or_none": 0, "data_internal_only": 2, "low_max": 2, "medium_max": 5}
   },
+  "lifecycle": {
+    "default_tier": "medium",
+    "offboarding_by_tier": {
+      "low": [],
+      "medium": ["Stop data flows and integrations", "Cancel the renewal"],
+      "high": ["Stop data flows and integrations", "Cancel the renewal", "Get a deletion certificate from the vendor", "Note obligations that survive the contract"]
+    },
+    "offboarding_adverse": ["Rotate every credential the vendor could reach", "Review logs for data the vendor took"]
+  },
   "data_sensitivity": {
     "security_role": "security",
     "intake_field": "touches_customer_data",
