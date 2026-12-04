@@ -6,6 +6,7 @@ from datetime import datetime
 
 from scripts.approvals import load_config, require_named_person
 from scripts.record_approval import has_offset
+from scripts.tier import same_person
 from scripts.sensitive import SensitiveDataError
 from scripts.status import RUNS_DIR, append_audit_row
 from scripts.ticket import APPROVED_DECISIONS, TICKETS_DIR, read_ticket, ticket_path
@@ -52,6 +53,9 @@ def open_exit(ticket, reason, by, at, note="", config=None):
         raise ValueError(f"reason must be normal or adverse: {reason!r}")
     if not ticket.get("closed_at") or ticket.get("final_decision") not in APPROVED_DECISIONS:
         raise ValueError("only an approved, closed ticket can exit")
+    owner = ticket["intake"]["business_owner"]["value"]
+    if not same_person(by, owner):
+        raise ValueError(f"only the business owner ({owner}) can open an exit")
     if ticket.get("exit"):
         raise ValueError(f"exit case already opened at {ticket['exit']['opened_at']}")
     config = config or load_config()

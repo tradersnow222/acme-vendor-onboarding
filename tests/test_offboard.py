@@ -208,6 +208,17 @@ class OffboardTest(unittest.TestCase):
                 self.assertEqual(ticket_path("VR-0001", self.tickets_dir).read_bytes(), ticket_bytes)
                 self.assertEqual(audit_path("VR-0001", self.runs_dir).read_bytes(), audit_bytes)
 
+    def test_only_the_business_owner_can_open_an_exit(self):
+        ticket_bytes = ticket_path("VR-0001", self.tickets_dir).read_bytes()
+        audit_bytes = audit_path("VR-0001", self.runs_dir).read_bytes()
+        owner = self.sample["expected"]["intake"]["fields"]["business_owner"]["value"]
+        refused = self.offboard("--open", "--reason", "normal", "--by", "Random Person", "--at", self.case["opened_at"])
+        self.assertEqual(refused.returncode, 1)
+        self.assertEqual(refused.stdout, f"VR-0001: not recorded: only the business owner ({owner}) can open an exit\n")
+        self.assertEqual(ticket_path("VR-0001", self.tickets_dir).read_bytes(), ticket_bytes)
+        self.assertEqual(audit_path("VR-0001", self.runs_dir).read_bytes(), audit_bytes)
+        self.assertNotIn("exit", read_ticket("VR-0001", self.tickets_dir))
+
     def test_only_an_approved_vendor_can_exit(self):
         ticket = read_ticket("VR-0001", self.tickets_dir)
         ticket["final_decision"] = "rejected"
