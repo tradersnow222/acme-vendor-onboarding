@@ -1,0 +1,168 @@
+import argparse
+import shlex
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from scripts.samples import load_sample
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+class CheckFailed(Exception):
+    pass
+
+
+def expect(condition, message):
+    if not condition:
+        raise CheckFailed(message)
+
+
+class Lifecycle:
+    def __init__(self, base):
+        self.base = base
+        self.dirs = ["--tickets-dir", f"{base}/tickets", "--runs-dir", f"{base}/runs"]
+
+    def sh(self, *args, ok=True):
+        result = subprocess.run([sys.executable, "-m", *args], cwd=REPO, capture_output=True, text=True)
+        if ok:
+            expect(result.returncode == 0, f"{' '.join(args[:3])} exited {result.returncode}: "
+                                           f"{(result.stdout + result.stderr).strip()}")
+        return result.stdout.splitlines()
+
+    def script(self, module, request_id, *args, ok=True):
+        return self.sh(f"scripts.{module}", "--ticket", request_id, *self.dirs, *args, ok=ok)
+
+    def onboard(self, name):
+        sample = load_sample(name)
+        request_id, status = sample["request_id"], sample["expected"]["status"]
+        lines = self.sh("scripts.run", name, "--dir", self.base)
+        record = shlex.split(lines[8].removeprefix("next: "))[2:9]
+        close = shlex.split(lines[9].removeprefix("then: "))[2:]
+        expect(lines[6].startswith("7. [person] Approvals: waiting on "), f"make run did not stop: {lines[6]}")
+        for reply in sample["approver_replies"]:
+            conditions = [arg for c in reply["conditions"] for arg in ("--condition", c)]
+            self.sh(*record, "--role", reply["role"], "--name", reply["approver"], "--decision", reply["decision"],
+                    "--quote", reply["note"] or reply["decision"], "--at", reply["time"], *conditions)
+        self.sh(*close, "--at", status["decided_at"])
+        shown = self.script("status", request_id, "--now", status["decided_at"])
+        expect(shown[0] == f"{request_id}: {status['decision']}", f"status says {shown[0]!r}")
+        expect(f"days open: {status['days_open']}" in shown, f"days open differs: {shown}")
+        decided = "; ".join(f"{r['role']} {r['approver']} {r['decision']}" for r in sample["approver_replies"])
+        return f"{request_id} closed {status['decision']}; {decided}"
+
+    def record_vendor(self, name):
+        sample = load_sample(name)
+        record = sample["vendor_record"]
+        args = ["--by", record["by"], "--at", record["at"], "--contract", *record["contract"]]
+        args += [arg for kind, value in record["access"] for arg in ("--access", kind, value)]
+        args += [arg for item in record["evidence"] for arg in ("--evidence", *item)]
+        args += [arg for value in record["subprocessors"] for arg in ("--subprocessor", value)]
+        self.script("vendor_record", sample["request_id"], *args)
+        return (f"{sample['request_id']} {len(record['access'])} access, {len(record['evidence'])} evidence, "
+                f"contract, {len(record['subprocessors'])} sub-processors")
+
+    def review(self, name, index):
+        sample = load_sample(name)
+        request_id, review = sample["request_id"], sample["reviews"][index]
+        args = ["--check", "--at", review["at"]]
+        args += [arg for value in review["subprocessors"] for arg in ("--subprocessor", value)]
+        args += ["--incident", review["incident"]] if review["incident"] else []
+        opened = self.script("review", request_id, *args)
+        want = [f"{request_id}: review opened"] + [f"- {reason}" for reason in review["expected_reasons"]]
+        expect(opened == want, f"review check printed {opened}, expected {want}")
+        args = ["--decide", review["decision"], "--by", review["by"], "--quote", review["quote"],
+                "--at", review["decided_at"]]
+        args += [arg for c in review["conditions"] for arg in ("--condition", c)]
+        if review["decision"] == "exit":
+            args += ["--reason", review["reason"], "--note", review["incident"]]
+        decided = self.script("review", request_id, *args)[0]
+        if review["decision"] != "exit":
+            expect(decided.endswith(f"next review {review['expected_next_review']}"), decided)
+        return f"{request_id} {len(review['expected_reasons'])} trigger(s); " + decided.split(": ", 1)[1]
+
+    def exit_checklist(self):
+        case = load_sample("zendesk")["exit_case"]
+        lines = self.script("offboard", "VR-0001")
+        expect([line.split("] ", 1)[1] for line in lines[1:-1]] == case["expected_checklist"],
+               f"checklist differs: {lines}")
+        return f"VR-0001 {len(case['expected_checklist'])} items, one per recorded access plus tier and adverse items"
+
+    def exit_gate(self):
+        case = load_sample("zendesk")["exit_case"]
+        last = len(case["proofs"])
+        close = ["--close", "--at", case["signed_at"]]
+        expect(self.script("offboard", "VR-0001", *close, ok=False)[0].startswith(
+            "VR-0001: not recorded: cannot close exit: no proof for item 1,"), "closed with no proof")
+        for number, proof in enumerate(case["proofs"], start=1):
+            if number == last:
+                refused = self.script("offboard", "VR-0001", *close, ok=False)[0]
+                expect(refused == f"VR-0001: not recorded: cannot close exit: no proof for item {last}; "
+                                  "no named sign-off", refused)
+            self.script("offboard", "VR-0001", "--done", str(number), "--proof", proof,
+                        "--by", case["proof_by"], "--at", case["proved_at"])
+        refused = self.script("offboard", "VR-0001", *close, ok=False)[0]
+        expect(refused == "VR-0001: not recorded: cannot close exit: no named sign-off", refused)
+        return f"VR-0001 close refused with no proof, with item {last} missing, and with no sign-off"
+
+    def exit_close(self):
+        case = load_sample("zendesk")["exit_case"]
+        self.script("offboard", "VR-0001", "--sign", "--by", case["signer"], "--quote", case["quote"],
+                    "--at", case["signed_at"])
+        closed = self.script("offboard", "VR-0001", "--close", "--at", case["signed_at"])[0]
+        expect(closed.endswith(f"closed at {case['signed_at']}"), closed)
+        shown = self.script("status", "VR-0001", "--now", case["signed_at"])[-1]
+        expect(shown == f"exit: closed at {case['signed_at']} (adverse), signed by {case['signer']}", shown)
+        return f"VR-0001 signed by {case['signer']}"
+
+    def register(self):
+        lines = self.sh("scripts.register", "--tickets-dir", f"{self.base}/tickets")
+        want = ["Acme vendor register: 1 approved vendor(s)", load_sample("figma")["expected"]["register"]]
+        expect(lines == want, f"register printed {lines}, expected {want}")
+        return "VR-0002 listed; exited VR-0001 and rejected VR-0004 left out"
+
+
+def checks(life):
+    return [
+        ("real approve", lambda: life.onboard("figma")),
+        ("real approve with conditions", lambda: life.onboard("zendesk")),
+        ("real reject", lambda: life.onboard("otter")),
+        ("vendor record", lambda: life.record_vendor("zendesk") + "; " + life.record_vendor("figma")),
+        ("review continue", lambda: life.review("figma", 0)),
+        ("review continue with conditions", lambda: life.review("zendesk", 0)),
+        ("review exit", lambda: life.review("zendesk", 1)),
+        ("exit checklist", life.exit_checklist),
+        ("exit gate", life.exit_gate),
+        ("exit closed", life.exit_close),
+        ("register", life.register),
+    ]
+
+
+def run_checks(base):
+    steps = checks(Lifecycle(base))
+    for passed, (name, check) in enumerate(steps):
+        try:
+            detail = check()
+        except CheckFailed as error:
+            print(f"FAIL {name}: {error}")
+            print(f"lifecycle check: {passed} of {len(steps)} PASS")
+            return 1
+        print(f"PASS {name}: {detail}")
+    print(f"lifecycle check: {len(steps)} of {len(steps)} PASS")
+    return 0
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(
+        description="Drive the samples through onboarding, review and offboarding with the real scripts.")
+    parser.add_argument("--dir", help="keep the tickets and audit logs in this folder (default: a temporary one)")
+    args = parser.parse_args(argv)
+    if args.dir:
+        return run_checks(args.dir)
+    with tempfile.TemporaryDirectory() as base:
+        return run_checks(base)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

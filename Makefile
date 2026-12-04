@@ -1,4 +1,4 @@
-.PHONY: help setup validate research route status audit clean test run
+.PHONY: help setup validate research route status audit clean test run eval
 
 help:
 	@echo "Vendor onboarding - Available Commands"
@@ -11,7 +11,8 @@ help:
 	@echo "  make status TICKET=<id>   - Show request status"
 	@echo "  make audit TICKET=<id>    - Print runs/<id>/audit.csv"
 	@echo "  make clean      - Remove generated files"
-	@echo "  make run SAMPLE=<zendesk|figma|asana|otter> - Trace one sample up to its approvers, then print the record and close commands"
+	@echo "  make run SAMPLE=<zendesk|figma|asana|otter> [DIR=<folder>] - Trace one sample up to its approvers, then print the record and close commands"
+	@echo "  make eval       - Drive the samples through approve, reject, review and exit with the real scripts"
 	@echo ""
 	@echo "Approval commands (no make target; add --help for options):"
 	@echo "  python3 -m scripts.request_approvals --ticket <id> - Ask each approver on the route"
@@ -22,6 +23,9 @@ help:
 	@echo "      - Record access granted, security evidence dates, and the contract term"
 	@echo "  python3 -m scripts.offboard --ticket <id> --open --reason <normal|adverse> --by <name>"
 	@echo "      - Open an exit case; then --done <n> --proof <text>, --sign --quote <words>, and --close"
+	@echo "  python3 -m scripts.review --ticket <id> --check [--subprocessor <name>] [--incident <text>]"
+	@echo "      - Open a review when one is due or a trigger fires; then --decide <continue|continue_with_conditions|exit> --by <owner> --quote <words>"
+	@echo "  python3 -m scripts.register - List approved vendors: tier, owner, next review, renewal"
 	@echo "  python3 -m scripts.stale_check [--record] - List approvals due a nudge"
 	@echo "  python3 -m scripts.digest - Print the daily Ops digest"
 	@echo "  python3 -m scripts.tier --ticket <id> --answer <field>=<value> --oauth <scope> --privacy <text>"
@@ -64,4 +68,7 @@ test:
 	cd "$(dir $(abspath $(firstword $(MAKEFILE_LIST))))" && python3 -m unittest discover -s tests -v
 
 run:
-	@python3 -m scripts.run $(SAMPLE)
+	@python3 -m scripts.run $(SAMPLE) $(if $(DIR),--dir $(DIR))
+
+eval:
+	@python3 -m scripts.lifecycle_check

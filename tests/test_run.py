@@ -158,7 +158,7 @@ class RunTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertEqual(result.stdout, "")
         self.assertEqual(
-            result.stderr, "usage: make run SAMPLE=<zendesk|figma|asana|otter>   e.g. make run SAMPLE=zendesk\n"
+            result.stderr, "usage: make run SAMPLE=<zendesk|figma|asana|otter> [DIR=<folder>]   e.g. make run SAMPLE=zendesk\n"
         )
 
 
