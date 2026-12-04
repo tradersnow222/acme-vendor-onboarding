@@ -1,12 +1,12 @@
 # Vendor onboarding
 
-A local record for a vendor request, from the first ask through a later review and an exit.
+## Problems this covers
 
-## The problem
-
-Vendor requests often arrive by chat or email. Someone approves them in a thread. Months later the vendor still has access, and nobody can show who said yes or what they read.
-
-After the contract starts, a security report expires or a renewal comes up. When the vendor should be turned off, the list of what it can still reach is often missing.
+- Requests arrive by chat or email and get approved in a thread.
+- Later nobody can show who said yes or what they read.
+- Intake is incomplete, so the request stalls.
+- After the contract starts, a security report expires or a renewal comes up and nobody opens a review.
+- When the vendor should be turned off, the list of what it can still reach is missing, and nobody can prove access was removed.
 
 ## How this solves it
 
