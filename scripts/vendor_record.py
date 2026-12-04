@@ -29,7 +29,7 @@ def parse_date(text):
     return value
 
 
-def add_records(ticket, by, at, access=(), evidence=(), contract=None):
+def add_records(ticket, by, at, access=(), evidence=(), contract=None, subprocessors=()):
     require_named_person(by)
     rows = []
     if access:
@@ -61,6 +61,9 @@ def add_records(ticket, by, at, access=(), evidence=(), contract=None):
             raise ValueError(f"notice days must be a whole number: {notice_days!r}")
         ticket["contract"] = {"term_end": term_end, "notice_days": int(notice_days), "by": by, "at": at}
         rows.append(("Contract", f"term ends {term_end}, notice {notice_days} days"))
+    if subprocessors:
+        ticket["subprocessors"] = sorted(set(subprocessors))
+        rows.append(("Sub-processors", ", ".join(ticket["subprocessors"])))
     return rows
 
 
@@ -71,7 +74,8 @@ def usage_error(message):
 
 def main(argv):
     parser = argparse.ArgumentParser(
-        description="Record the access granted to a vendor, its security evidence dates, and its contract term.",
+        description="Record the access granted to a vendor, its security evidence dates, its contract term, "
+                    "and its sub-processor list.",
         epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -83,6 +87,8 @@ def main(argv):
                         help="security evidence, its date and its expiry date (YYYY-MM-DD); repeat for each")
     parser.add_argument("--contract", nargs=2, metavar=("TERM_END", "NOTICE_DAYS"),
                         help="contract term end date (YYYY-MM-DD) and notice period in days")
+    parser.add_argument("--subprocessor", action="append", default=[],
+                        help="a name on the vendor's public sub-processor list; repeat for each (replaces the snapshot)")
     parser.add_argument("--at", default=datetime.now().astimezone().isoformat(timespec="seconds"),
                         help="when this was recorded, ISO 8601 with UTC offset")
     parser.add_argument("--tickets-dir", default=TICKETS_DIR, help="folder the ticket files live in")
@@ -91,8 +97,8 @@ def main(argv):
 
     if not args.ticket or not args.by:
         return usage_error("--ticket and --by are required")
-    if not (args.access or args.evidence or args.contract):
-        return usage_error("give at least one --access, --evidence or --contract")
+    if not (args.access or args.evidence or args.contract or args.subprocessor):
+        return usage_error("give at least one --access, --evidence, --contract or --subprocessor")
     if not has_offset(args.at):
         return usage_error(f"--at needs a UTC offset: {args.at}")
     if not ticket_path(args.ticket, args.tickets_dir).is_file():
@@ -100,7 +106,7 @@ def main(argv):
 
     ticket = read_ticket(args.ticket, args.tickets_dir)
     try:
-        rows = add_records(ticket, args.by, args.at, args.access, args.evidence, args.contract)
+        rows = add_records(ticket, args.by, args.at, args.access, args.evidence, args.contract, args.subprocessor)
         write_ticket(ticket, args.ticket, args.tickets_dir)
         for step, outcome in rows:
             append_audit_row(args.ticket, {

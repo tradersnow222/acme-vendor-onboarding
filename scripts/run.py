@@ -2,6 +2,7 @@ import re
 import sys
 import tempfile
 from datetime import date
+from pathlib import Path
 
 from scripts.approvals import load_config
 from scripts.check_pack import check_pack
@@ -14,7 +15,7 @@ from scripts.status import ACTOR_TYPES, append_audit_row, audit_path, build_stat
 from scripts.ticket import create_ticket, ticket_path
 from scripts.write_back import write_ticket
 
-USAGE = "usage: make run SAMPLE=<zendesk|figma|asana|otter>   e.g. make run SAMPLE=zendesk"
+USAGE = "usage: make run SAMPLE=<zendesk|figma|asana|otter> [DIR=<folder>]   e.g. make run SAMPLE=zendesk"
 NOT_BUILT = "not built yet"
 STEP_ACTORS = {
     1: "scripts.intake_check",
@@ -36,7 +37,15 @@ def step(number, actor, name, outcome, steps):
     print(f"{number}. [{actor}] {name}: {outcome}")
 
 
-def run(name):
+def scratch_dir(base, kind):
+    if base:
+        path = Path(base) / kind
+        path.mkdir(parents=True, exist_ok=True)
+        return str(path)
+    return tempfile.mkdtemp(prefix=f"{scratch_prefix()}-{kind}-")
+
+
+def run(name, base=None):
     sample = load_sample(name)
     request_id = sample["request_id"]
     intake_expected = sample["expected"]["intake"]
@@ -54,7 +63,7 @@ def run(name):
     step(2, "script", "Follow-up questions",
          f"round 1 asked {asked}; complete after {rounds} round(s)" if questions else "none needed", steps)
 
-    tickets_dir = tempfile.mkdtemp(prefix=f"{scratch_prefix()}-tickets-")
+    tickets_dir = scratch_dir(base, "tickets")
     ticket = create_ticket(request_id, fields, tickets_dir)
     ticket["created_at"] = sample["messages"][0]["time"]
     ticket["counts"]["exceptions"]["missing_intake_fields"] = len(first["ask_for"])
@@ -84,7 +93,7 @@ def run(name):
     step(7, "person", "Approvals",
          "waiting on " + ", ".join(f"{role} {named[role]}" for role in routed["route"]), steps)
 
-    runs_dir = tempfile.mkdtemp(prefix=f"{scratch_prefix()}-runs-")
+    runs_dir = scratch_dir(base, "runs")
     last_message_time = sample["messages"][-1]["time"]
     append_audit_row(request_id, {
         "step": "Request received", "actor_type": "person", "actor": sample["people"]["requester"]["name"],
@@ -108,10 +117,10 @@ def run(name):
 
 
 def main(argv):
-    if len(argv) != 1 or argv[0] not in list_samples():
+    if len(argv) not in (1, 3) or argv[0] not in list_samples() or argv[1:2] not in ([], ["--dir"]):
         print(USAGE, file=sys.stderr)
         return 2
-    run(argv[0])
+    run(argv[0], argv[2] if len(argv) == 3 else None)
     return 0
 
 

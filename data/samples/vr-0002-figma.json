@@ -22,7 +22,32 @@
   "approver_replies": [
     {"time": "2026-10-09T14:50:00-07:00", "approver": "Aisha Karim [SYNTHESIZED]", "role": "manager", "decision": "approved", "conditions": [], "note": "Approved for 90 days, 5 seats."}
   ],
+  "vendor_record": {
+    "label": "SYNTHESIZED (Acme's access and contract terms are made up)",
+    "by": "Marcus Bell [SYNTHESIZED]",
+    "at": "2026-10-26T10:00:00-07:00",
+    "access": [["sso_app", "Figma SAML app in Acme Okta"]],
+    "evidence": [],
+    "contract": ["2028-01-24", "60"],
+    "subprocessors": []
+  },
+  "reviews": [
+    {
+      "label": "SYNTHESIZED",
+      "at": "2027-10-12T09:00:00-07:00",
+      "subprocessors": [],
+      "incident": "",
+      "expected_reasons": ["scheduled review due 2027-10-09"],
+      "by": "Marcus Bell [SYNTHESIZED]",
+      "decision": "continue",
+      "quote": "Design still uses it every day. Keep it.",
+      "conditions": [],
+      "decided_at": "2027-10-12T10:00:00-07:00",
+      "expected_next_review": "2028-10-12"
+    }
+  ],
   "expected": {
+    "register": "VR-0002 Figma, Inc.: tier medium, owner Marcus Bell [SYNTHESIZED], Product Design Lead, next review 2028-10-12, renewal 2028-01-24 (notice by 2027-11-25), active",
     "intake": {
       "after_first_message": {"ask_for": [], "confirm": [], "fill_from_research": []},
       "rounds_used": 0,

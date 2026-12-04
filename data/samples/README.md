@@ -17,7 +17,8 @@ Vendors are real public companies. Every Acme person, message, time, and approve
 - `people`: requester, manager, and Security reviewer (only when needed).
 - `messages`: the conversation in order. `round` 0 is the first request; round 1 is the bot's follow-up and the reply.
 - `approver_replies`: each approver's synthesized decision and words. `make run` does not replay them. It stops waiting on the approvers, and the decision is recorded with `scripts.record_approval` (see `tests/test_run.py`).
-- `vendor_record` (Zendesk only): synthesized access granted, evidence dates, and contract term for `scripts.vendor_record`.
+- `vendor_record` (Zendesk and Figma): synthesized access granted, evidence dates, and contract term for `scripts.vendor_record`.
+- `reviews` (Zendesk and Figma): synthesized periodic reviews with the triggers each should raise and the owner's decision, for `scripts.review` and `make eval`.
 - `exit_case` (Zendesk only): a synthesized adverse exit with one proof per checklist item and a named sign-off, for `scripts.offboard`.
 - `expected`: what the scripts should produce.
   - `intake`: which fields to ask for, confirm, or fill from research after the first message; rounds used; the final five fields, each with `value`, `raw_text`, `from` (requester or research), and `confirmed`.

@@ -47,8 +47,45 @@
     "at": "2026-11-02T10:00:00-08:00",
     "access": [["sso_app", "Zendesk SAML app in Acme Okta"], ["oauth_scope", "read"], ["oauth_scope", "write"], ["api_key", "acme-support-sync token"], ["integration", "Slack for Zendesk"]],
     "evidence": [["SOC 2 Type II report", "2025-12-31", "2026-12-31"], ["Penetration test summary", "2026-03-15", "2027-03-15"]],
-    "contract": ["2027-01-31", "30"]
+    "contract": ["2027-01-31", "30"],
+    "subprocessors": ["AWS", "Google Cloud", "Cloudflare", "Datadog", "Sentry", "Snowflake", "OpenAI", "Twilio", "SendGrid"]
   },
+  "reviews": [
+    {
+      "label": "SYNTHESIZED (the added sub-processor, incident, owner words and conditions are made up for the demo)",
+      "at": "2027-01-04T09:00:00-08:00",
+      "subprocessors": ["AWS", "Google Cloud", "Cloudflare", "Datadog", "Sentry", "Snowflake", "OpenAI", "Twilio", "SendGrid", "Example AI Vendor [SYNTHESIZED]"],
+      "incident": "",
+      "expected_reasons": [
+        "evidence expired: SOC 2 Type II report on 2026-12-31",
+        "renewal notice window: notice due 2027-01-01, term ends 2027-01-31",
+        "sub-processor list changed: added Example AI Vendor [SYNTHESIZED]"
+      ],
+      "by": "Priya Raman [SYNTHESIZED]",
+      "decision": "continue_with_conditions",
+      "quote": "Keep Zendesk for now. Get the new SOC 2 report or a bridge letter by Jan 15.",
+      "conditions": ["New SOC 2 Type II report or bridge letter by 2027-01-15"],
+      "decided_at": "2027-01-04T11:00:00-08:00",
+      "expected_next_review": "2028-01-04"
+    },
+    {
+      "label": "SYNTHESIZED",
+      "at": "2027-01-20T09:00:00-08:00",
+      "subprocessors": [],
+      "incident": "Vendor notice: OAuth tokens for a connected app were stolen [SYNTHESIZED]",
+      "expected_reasons": [
+        "evidence expired: SOC 2 Type II report on 2026-12-31",
+        "renewal notice window: notice due 2027-01-01, term ends 2027-01-31",
+        "incident: Vendor notice: OAuth tokens for a connected app were stolen [SYNTHESIZED]"
+      ],
+      "by": "Priya Raman [SYNTHESIZED]",
+      "decision": "exit",
+      "reason": "adverse",
+      "quote": "We exit Zendesk. Revoke everything today.",
+      "conditions": [],
+      "decided_at": "2027-01-20T10:00:00-08:00"
+    }
+  ],
   "exit_case": {
     "label": "SYNTHESIZED (the incident, proofs and sign-off are made up for the demo)",
     "reason": "adverse",
