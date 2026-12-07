@@ -1,43 +1,79 @@
-# Vendor onboarding
+# Acme vendor onboarding
 
-A local record for a vendor request, from the first ask through a later review and an exit.
+A vendor request goes in by chat or email, and weeks later nobody can say who approved it or what they read. This keeps one record from the first ask to the exit, and it gets more careful as the vendor gets riskier.
 
-## Problems this covers
+A Grok Bot talks to the requester, a cloud agent reads the vendor's public pages, scripts decide the routing, and named people approve in their own words. I built it as a take-home exercise. Acme is a demo company with synthesized people. The vendor facts come from public pages.
 
-- Requests arrive by chat or email and get approved in a thread.
-- Later nobody can show who said yes or what they read.
-- Intake is incomplete, so the request stalls.
-- After the contract starts, a security report expires or a renewal comes up and nobody opens a review.
-- When the vendor should be turned off, the list of what it can still reach is missing, and nobody can prove access was removed.
+## See it work
 
-## How this solves it
+![Dry run of the real scripts: one request to its approvers, three requests landing in three tiers, then the lifecycle check](docs/demo/demo.gif)
 
-Each request follows one path. A person runs each check. Nothing sends a reminder when a review is due.
+That is a real terminal recording. Nothing is sent, no API key is read, and it costs nothing. The 11 intake answers for the three tier runs are synthesized, and the tier and the approvers come from the script. Run it yourself:
 
-1. Ask. The script checks five intake fields and will not route an incomplete request. (script)
-2. Research. A model reads the vendor's public pages, and a script checks the pack. (model, then script)
-3. Approve. The script asks the manager, and security when your config says the vendor would hold customer or personal data. A person decides in their own words. (script, then person)
-4. Watch. A person runs a review check on the schedule you set, or earlier when evidence, a renewal, a sub-processor change, or an incident says to look. The business owner decides to continue or leave. (person, then script, then person)
-5. Exit. The owner opens an exit. Each recorded access becomes a revoke line. Close waits for proof on every line and a signature. (person, then script)
+```bash
+make run SAMPLE=figma      # a low risk request: manager only
+make run SAMPLE=zendesk    # holds customer data: manager and security
+make run SAMPLE=otter      # the one Security rejects
+make eval                  # approve, reject, review and exit with the real scripts
+```
+
+The recording script is [`docs/demo/record-demo.sh`](docs/demo/record-demo.sh). Python 3.9 or newer, standard library only.
+
+## The idea: risk tiers
+
+Every request gets one of three tiers, and the tier decides how many people have to sign. A design tool with placeholder data should not wait on the same people as a vendor that records customer calls.
+
+| | Low | Medium | High |
+|---|---|---|---|
+| What puts it here | No data, or internal data only. No trigger fires. | Any one of: customer or employee personal data, SSO or OAuth or a write API, spend at or over the threshold ($10,000 in the demo), sub-processors, or data kept in a country not on the approved list. | Any one of: health, card or other regulated data, privileged access, the vendor training an AI model on our data, or a failure that would hurt customers or core operations. |
+| Who approves | Manager | Manager and Security | Manager, Security, Legal and Privacy |
+| Added by the answers | | Privacy for personal data, Legal for SSO or OAuth, Finance for spend | Finance for spend, and the executive (the COO in the demo) when the impact is critical |
+| Review schedule (demo) | Every 24 months | Every 12 months | Every 12 months |
+
+How it stays honest:
+
+- **The requester never picks a tier.** The script asks 11 factual questions (what it does, what data, AI training, SSO, access, impact, spend, countries, sub-processors, who owns it) and decides from the answers.
+- **A blank or "not sure" answer moves the tier up,** never down. A SOC 2 report does not lower it.
+- **Low is a fast lane, not a rubber stamp.** One named approver who is not the requester, and a clock. When the clock runs out it escalates to Security. Silence is never a yes.
+- **Auto-decide is off by default.** With it on, it only applies to Low, the rule checks and two verifiers have to agree, the owner gets an objection window, and one command undoes it.
+- **The company sets the policy** in `config/company.json`: triggers, thresholds, routes, sanctions lists.
+
+Details are in "Risk tier details" below.
+
+## How it works
+
+1. **Ask.** The Grok Bot takes the request in chat. A script checks five intake fields and will not route an incomplete one. (bot, then script)
+2. **Research.** A cloud agent reads the vendor's public pages, and a script checks the pack. (model, then script)
+3. **Tier and route.** A script scores the 11 answers and picks the tier and the approvers. (script)
+4. **Approve.** A person decides in their own words. The script records a decision a named person already gave. (person, then script)
+5. **Watch.** A person runs a review check on a schedule, or earlier when evidence expires, a renewal is close, a sub-processor changes, or an incident happens. (person, then script, then person)
+6. **Exit.** The owner opens an exit. Each recorded access becomes a revoke line, and close waits for proof on every line and a signature. (person, then script)
+
+The bot talks. The agent researches. Scripts decide. People approve. Every row in the audit log is labeled `script`, `model` or `person`. [INTERVIEW.md](INTERVIEW.md) has the diagrams and the longer write-up.
+
+## Safety
+
+- **Read-only first.** Research uses public pages only, and the cloud agent run is a dry run unless you pass `--live`. Nothing is sent by default.
+- **A human for anything irreversible.** The bot never approves a vendor, never signs an exit, and never stores a bank detail, tax ID, SSN, password or API key value. Silence never counts as approval.
+- **Trace everything.** Every approval records who, when, what they saw and what it cost. Every tier verdict has an evidence hash and a reason in the audit CSV at `runs/<id>/audit.csv`. A wrong tier call has one undo: `scripts.tier --revert`.
+- **Real data stays out.** Samples are public facts or synthesized people. See [DATA-HANDLING.md](DATA-HANDLING.md).
+
+## How to tell it works
+
+- `make test` runs the full suite (235 tests when I wrote this) and `make eval` ends with `lifecycle check: 17 of 17 PASS`. That count is 17 steps in one order. No model is graded.
+- More than 60 pull requests have been merged here, and every change goes in as one.
+- One live run is written up in [INTERVIEW.md](INTERVIEW.md): a RevenueCat request opened and closed in about 7 minutes, with the research pack done in about 3.5 and no exceptions.
+- For a company running it, the numbers to watch are in the scripts already: days open and exceptions per request (`scripts.status`), the low, medium and high share (`scripts.tier --mix`), and the weekly sample of auto-decisions and Low files that a person reviews.
 
 ## Who it is for
 
-A good fit if:
+A good fit if vendor requests live in chat or email, you want one record for a new vendor, a review and an exit, and you can run Python on a machine you control.
 
-- Vendor requests live in chat or email, and later nobody can say who approved them.
-- You want the same record for a new vendor, a review, and an exit.
-- A manager should see every request, and security should see the ones that would hold customer or personal data.
-- You can run Python 3.9 or newer on a machine you control.
+Probably not a fit if you need Jira, ServiceNow or a vendor portal as the system of record (tickets here are JSON files on disk), or you need the bot to approve or sign (it will not).
 
-Probably not a fit if:
+To run one review with your own company, follow [PILOT.md](PILOT.md).
 
-- You need Jira, ServiceNow, or a vendor portal as the system of record. Tickets here are JSON files on disk.
-- You need the bot to approve or to sign. It will not.
-- You need to open a ticket by typing a new request. `python3 -m scripts.ticket` reads a JSON file already in `data/samples/`.
-
-Acme is a demo company with synthesized people. `config/company.json` and `data/samples/` ship filled with those demo values. To run one review with your own company, follow [PILOT.md](PILOT.md).
-
-## Three scenarios
+<details><summary>Three scenarios</summary>
 
 The people and the pilot details below are synthesized. The vendors are real companies. Pack facts in the samples come from public pages.
 
@@ -77,19 +113,9 @@ That is the exit case on sample `zendesk`.
 
 </details>
 
-## What the bot never does
+</details>
 
-- It never approves a vendor.
-- It never signs an exit.
-- It never stores bank details, a tax ID, an SSN, a password, or an API key value. A note such as "W-9 received" is the substitute. Record an API key by its name.
-
-The script records a decision or a signature a named person already gave. It does not decide for them.
-
-## Try the demo
-
-`make run SAMPLE=figma` follows the Figma sample until the approvers and stops. `make eval` runs the samples through approve, reject, review, and exit with the real scripts. On the shipped Acme config, and with `VENDOR_ONBOARDING_CONFIG` set to `examples/company.sample.json`, it ends with `lifecycle check: 17 of 17 PASS`. That count is 17 steps in one order. No model is graded. The register step uses `company_name` from the config.
-
-## The rest, when you need it
+## Setup and reference
 
 <details><summary>Set it up for your company</summary>
 
@@ -212,7 +238,7 @@ A condition on `continue_with_conditions` is stored on that review. The status v
 
 </details>
 
-<details><summary>Risk tiers and auto-decisions</summary>
+<details><summary>Risk tier details: questions, sanctions, auto-decide, undo</summary>
 
 `config/company.json` holds a tiering policy the company sets, under `tiering`. The script applies the triggers, score bands, routes, and lists in that file.
 
@@ -260,7 +286,7 @@ Tickets land in `tickets/`, packs in `packs/`, and the audit log at `runs/<id>/a
 
 <details><summary>What is not built yet</summary>
 
-Later, and not in this version: a hash-chained audit file, a business-day calendar, a live sanctions pull, reading scope out of the research pack, a fourth tier, a formal waiver, near-threshold sampling, and SIG/CAIQ tracking.
+Later, and not in this version: choosing a cheaper or stronger research model by tier (today `--model` is set per run), extra intake questions that depend on the tier (today every request gets the same 11), a hash-chained audit file, a business-day calendar, a live sanctions pull, reading scope out of the research pack, a fourth tier, a formal waiver, near-threshold sampling, and SIG/CAIQ tracking.
 
 Also not built: a connector to Jira or ServiceNow, a way to reassign the business owner, and a ticket created from anything other than a sample file in `data/samples/`.
 
