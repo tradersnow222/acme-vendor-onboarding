@@ -219,6 +219,35 @@ class StatusTest(unittest.TestCase):
         self.assertIn("days open:", lines[4])
         self.assertIn("exceptions:", lines[5])
 
+    def test_route_roles_missing_from_approvers_still_print(self):
+        sample = load_sample("zendesk")
+        ticket = create_ticket("VR-0001", sample["expected"]["intake"]["fields"], self.tickets_dir)
+        ticket["created_at"] = sample["messages"][0]["time"]
+        ticket["tier"] = {"tier": "medium"}
+        ticket["route"] = ["manager", "security", "privacy", "legal"]
+        ticket["approvers"] = {
+            "manager": {"name": "Daniel Okafor [SYNTHESIZED]", "decision": "approved",
+                        "at": "2026-10-08T16:40:00-07:00", "conditions": []},
+            "security": {"name": "Lena Hoffmann [SYNTHESIZED]", "decision": "approved",
+                         "at": "2026-10-09T11:25:00-07:00", "conditions": []},
+        }
+        ticket_path("VR-0001", self.tickets_dir).write_text(json.dumps(ticket, indent=2) + "\n")
+        result = subprocess.run(
+            [sys.executable, "-m", "scripts.status", "--ticket", "VR-0001",
+             "--tickets-dir", str(self.tickets_dir), "--runs-dir", str(self.runs_dir), "--now", NOW],
+            cwd=REPO_ROOT, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertEqual(lines[0], "VR-0001: waiting")
+        self.assertEqual(lines[1], "tier: medium")
+        self.assertEqual(lines[2:6], [
+            "manager: Daniel Okafor [SYNTHESIZED], approved, 2026-10-08T16:40:00-07:00",
+            "security: Lena Hoffmann [SYNTHESIZED], approved, 2026-10-09T11:25:00-07:00",
+            "privacy: -, waiting / not yet requested, -",
+            "legal: -, waiting / not yet requested, -",
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()

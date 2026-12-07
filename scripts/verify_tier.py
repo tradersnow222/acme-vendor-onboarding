@@ -14,6 +14,7 @@ on the fast-lane clock is not a yes), status-and-audit.mdc, data-boundaries.mdc.
 """
 
 import argparse
+import copy
 import json
 from datetime import datetime, timedelta
 
@@ -22,7 +23,7 @@ from scripts.status import RUNS_DIR, append_audit_row
 from scripts.ticket import TICKETS_DIR, read_ticket, ticket_path
 from scripts.tier import (
     assign_tier, format_mix, higher_tier, low_review_sample, auto_review_sample,
-    merged_tiering, mix_counts, outcome_text, phrase_hit, raise_one, same_person,
+    merged_tiering, mix_counts, outcome_text, phrase_hit, raise_one, route_for_tier, same_person,
 )
 from scripts.write_back import write_ticket
 
@@ -147,10 +148,21 @@ def label_verdict(proposal, found):
     return {**found, "verdict": "PASS" if agrees else "FAIL"}
 
 
+def _checked_route_facts(checked):
+    result = checked.get("result") or {}
+    return {
+        "checked_tier": checked["tier"],
+        "triggers": list(result.get("triggers") or []),
+        "sanctions": result.get("sanctions"),
+        "checked_route": list(result.get("route") or []),
+    }
+
+
 def adjudicate(proposal, verdicts, evidence, config, failed_rounds):
     policy = merged_tiering(config)
     missing = missing_docs(evidence, policy)
     checked = derive(verifier_view(evidence), config)
+    facts = _checked_route_facts(checked)
     agree = bool(verdicts) and len(verdicts) >= 2 and all(item["verdict"] == "PASS" for item in verdicts)
     floor = checked["tier"]
     for item in verdicts:
@@ -162,15 +174,19 @@ def adjudicate(proposal, verdicts, evidence, config, failed_rounds):
         return {
             "action": "human", "tier": tier, "stop": stop, "failed_rounds": failed,
             "reason": "missing evidence" if missing else "verifiers disagree with triage",
-            "checked_tier": checked["tier"],
-            "route": list((checked.get("result") or {}).get("route") or []),
+            "checked_tier": facts["checked_tier"],
+            "route": facts["checked_route"],
+            "triggers": facts["triggers"],
+            "sanctions": facts["sanctions"],
         }
     if not policy.get("auto_decide"):
         return {
             "action": "human", "tier": floor, "stop": False, "failed_rounds": 0,
             "reason": "auto_decide is off",
-            "checked_tier": checked["tier"],
-            "route": list((checked.get("result") or {}).get("route") or []),
+            "checked_tier": facts["checked_tier"],
+            "route": facts["checked_route"],
+            "triggers": facts["triggers"],
+            "sanctions": facts["sanctions"],
         }
     sanctions_ok = (
         proposal["decision"] == "reject"
@@ -181,8 +197,10 @@ def adjudicate(proposal, verdicts, evidence, config, failed_rounds):
         return {
             "action": "auto_reject", "tier": "high", "stop": False, "failed_rounds": 0,
             "reason": "confirmed sanctions match, both verifiers agree",
-            "checked_tier": checked["tier"],
+            "checked_tier": facts["checked_tier"],
             "route": [],
+            "triggers": facts["triggers"],
+            "sanctions": facts["sanctions"],
         }
     low_ok = (
         proposal["decision"] == "approve"
@@ -194,14 +212,18 @@ def adjudicate(proposal, verdicts, evidence, config, failed_rounds):
         return {
             "action": "pending_objection", "tier": "low", "stop": False, "failed_rounds": 0,
             "reason": "both verifiers agree this is low",
-            "checked_tier": checked["tier"],
+            "checked_tier": facts["checked_tier"],
             "route": list(policy["routes"]["low"]),
+            "triggers": facts["triggers"],
+            "sanctions": facts["sanctions"],
         }
     return {
         "action": "human", "tier": floor, "stop": False, "failed_rounds": 0,
         "reason": "rule checks did not clear an auto-decision",
-        "checked_tier": checked["tier"],
-        "route": list((checked.get("result") or {}).get("route") or []),
+        "checked_tier": facts["checked_tier"],
+        "route": facts["checked_route"],
+        "triggers": facts["triggers"],
+        "sanctions": facts["sanctions"],
     }
 
 
@@ -268,7 +290,8 @@ def run_verification(ticket, evidence, config, at, runs_dir, verifiers=None):
     elif decision.get("checked_tier") == decision["tier"] and decision.get("route"):
         route = list(decision["route"])
     else:
-        route = list(policy["routes"].get(decision["tier"]) or ["manager"])
+        route = route_for_tier(
+            policy, decision["tier"], decision.get("triggers") or [], decision.get("sanctions"))
     if decision["action"] == "auto_reject":
         _remember_undo(ticket)
         ticket.update(closed_at=at, final_decision="rejected", auto_rejected=True,
@@ -284,6 +307,9 @@ def run_verification(ticket, evidence, config, at, runs_dir, verifiers=None):
         names = (config or load_config()).get("approvers") or {}
         ticket["approvers"][owner]["name"] = ticket["approvers"][owner].get("name") or names.get(owner)
     ticket["route"] = route
+    # approval-policy.mdc: every role on the tier route is a waiting approver.
+    # A recorded decision stays; only the content-hash path voids one.
+    sync_route_approvers(ticket, route, config)
     ticket["tier"] = {
         "tier": decision["tier"],
         "triggers": (proposal.get("result") or {}).get("triggers") or [],
@@ -325,6 +351,23 @@ def run_verification(ticket, evidence, config, at, runs_dir, verifiers=None):
     return decision
 
 
+def sync_route_approvers(ticket, route, config):
+    """Add a waiting approver for each route role and drop waiting roles that left it."""
+    names = (config or load_config()).get("approvers") or {}
+    approvers = ticket.setdefault("approvers", {})
+    for role in route:
+        entry = approvers.get(role)
+        if entry is None:
+            approvers[role] = {
+                "name": names.get(role), "decision": "waiting", "at": None, "conditions": [],
+            }
+        elif not entry.get("name"):
+            entry["name"] = names.get(role)
+    for role in list(approvers):
+        if role not in route and approvers[role].get("decision") == "waiting":
+            del approvers[role]
+
+
 def evidence_path(request_id, runs_dir):
     from pathlib import Path
     return Path(runs_dir) / request_id / "evidence.json"
@@ -340,6 +383,7 @@ def _remember_undo(ticket):
         "auto_rejected": ticket.get("auto_rejected", False),
         "auto_reject_reasons": list(ticket.get("auto_reject_reasons") or []),
         "route": list(ticket.get("route") or []),
+        "approvers": copy.deepcopy(ticket.get("approvers") or {}),
         "verification_status": verification.get("status"),
     }
 
@@ -363,6 +407,8 @@ def revert_auto(ticket):
         ticket.pop("auto_rejected", None)
         ticket.pop("auto_reject_reasons", None)
     ticket["route"] = list(undo.get("route") or [])
+    if "approvers" in undo:
+        ticket["approvers"] = copy.deepcopy(undo["approvers"])
     if ticket.get("verification") is not None:
         ticket["verification"]["status"] = "human"
     ticket.pop("undo", None)
@@ -548,11 +594,19 @@ def main(argv):
         return 2
     evidence = build_evidence(ticket, answers, docs, config)
     decision = run_verification(ticket, evidence, config, args.at, args.runs_dir)
+    requested = []
+    if decision.get("action") == "human":
+        from scripts.request_approvals import mark_unrequested
+        requested = mark_unrequested(ticket, args.at, (config.get("approvers") or {}))
     try:
         write_ticket(ticket, args.ticket, args.tickets_dir)
     except Exception as error:
         print(error)
         return 1
+    if requested:
+        from scripts.request_approvals import audit_requested
+        audit_requested(args.ticket, requested, args.at, args.runs_dir, "scripts.tier")
+        _notify(ticket, requested, config)
     if decision["action"] == "pending_objection":
         _notify(ticket, [decision["owner_role"]], config)
         print(f"{args.ticket}: pending objection by {decision['owner_role']} until {decision['objection_until']}; "

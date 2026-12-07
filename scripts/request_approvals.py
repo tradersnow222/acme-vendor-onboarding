@@ -41,6 +41,33 @@ def reset_approvers(ticket, names):
     return reset
 
 
+def mark_unrequested(ticket, at, names):
+    """Ask each waiting route role that has not been asked yet. Leave the others as they are."""
+    requested = []
+    approvers = ticket.setdefault("approvers", {})
+    for role in ticket.get("route") or []:
+        entry = approvers.setdefault(
+            role, {"name": None, "decision": "waiting", "at": None, "conditions": []})
+        if entry["decision"] == "waiting" and not entry.get("requested_at"):
+            entry["requested_at"] = at
+            entry["name"] = entry.get("name") or names.get(role)
+            requested.append(role)
+    return requested
+
+
+def audit_requested(request_id, roles, at, runs_dir, actor):
+    for role in roles:
+        append_audit_row(request_id, {
+            "step": "Approval requested",
+            "actor_type": "script",
+            "actor": actor,
+            "timestamp_pt": at,
+            "outcome": f"{role} asked",
+            "est_cost": "~0",
+            "data_label": "SYNTHESIZED",
+        }, runs_dir)
+
+
 def request_approvals(ticket, at, today, names, config=None):
     intake_passed = check_intake(ticket["intake"], today)["complete"]
     pack_passed = ticket["research"].get("status") == "done"
@@ -53,7 +80,7 @@ def request_approvals(ticket, at, today, names, config=None):
         result["route"] = list(ticket.get("route") or [])
         return result, []
     if ticket.get("scope") is not None:
-        from scripts.tier import assign_tier, higher_tier, merged_tiering
+        from scripts.tier import assign_tier, higher_tier, merged_tiering, route_for_tier
         rule = (config or {}).get("data_sensitivity") or {}
         field = rule.get("intake_field", "touches_customer_data")
         try:
@@ -72,20 +99,13 @@ def request_approvals(ticket, at, today, names, config=None):
             if name == tier["tier"]:
                 result["route"] = list(tier["route"])
             else:
-                result["route"] = list(merged_tiering(config)["routes"].get(name) or tier["route"])
+                result["route"] = route_for_tier(
+                    merged_tiering(config), name, tier.get("triggers"), tier.get("sanctions"))
         for role in list(ticket["approvers"]):
             if role not in result["route"] and ticket["approvers"][role]["decision"] == "waiting":
                 ticket["approvers"].pop(role)
     ticket["route"] = result["route"]
-    requested = []
-    for role in result["route"]:
-        entry = ticket["approvers"].setdefault(
-            role, {"name": None, "decision": "waiting", "at": None, "conditions": []})
-        if entry["decision"] == "waiting" and not entry.get("requested_at"):
-            entry["requested_at"] = at
-            entry["name"] = entry.get("name") or names.get(role)
-            requested.append(role)
-    return result, requested
+    return result, mark_unrequested(ticket, at, names)
 
 
 def main(argv):
@@ -171,16 +191,7 @@ def main(argv):
                 "est_cost": "~0",
                 "data_label": "SYNTHESIZED",
             }, args.runs_dir)
-        for role in requested:
-            append_audit_row(args.ticket, {
-                "step": "Approval requested",
-                "actor_type": "script",
-                "actor": "scripts.request_approvals",
-                "timestamp_pt": args.at,
-                "outcome": f"{role} asked",
-                "est_cost": "~0",
-                "data_label": "SYNTHESIZED",
-            }, args.runs_dir)
+        audit_requested(args.ticket, requested, args.at, args.runs_dir, "scripts.request_approvals")
     except SensitiveDataError as error:
         print(error)
         return 1
