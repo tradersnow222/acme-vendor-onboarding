@@ -26,7 +26,7 @@ Every code change in this repository follows these mandatory practices:
 ## Process Summary
 
 ```
-main (protected)
+main (no direct pushes; enforced by these rules, not by GitHub)
   ↓
 feature branch (your work)
   ↓

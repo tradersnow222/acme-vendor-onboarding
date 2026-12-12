@@ -1,10 +1,11 @@
-.PHONY: help setup validate research route status audit clean test run eval
+.PHONY: help setup need validate research route status audit clean test test-fork run eval
 
 help:
 	@echo "Enterprise Vendor Management - Available Commands"
 	@echo ""
 	@echo "  make help       - Show this help message"
 	@echo "  make setup      - Set up project structure"
+	@echo "  make need SAMPLE=<figma|otter> - Stage 1: do we even need a vendor? (skip, partly or buy)"
 	@echo "  make validate SAMPLE=<zendesk|figma|asana|otter> - Check the five intake fields"
 	@echo "  make research TICKET=<id> - Dry run of the research agent launch"
 	@echo "  make route SAMPLE=<zendesk|figma|asana|otter>    - Show who must approve"
@@ -12,7 +13,9 @@ help:
 	@echo "  make audit TICKET=<id>    - Print runs/<id>/audit.csv"
 	@echo "  make clean      - Remove generated files"
 	@echo "  make run SAMPLE=<zendesk|figma|asana|otter> [DIR=<folder>] - Trace one sample up to its approvers, then print the record and close commands"
-	@echo "  make eval       - Drive the samples through approve, reject, review and exit with the real scripts"
+	@echo "  make test       - Run the unit tests (they pin the shipped demo config)"
+	@echo "  make test-fork  - Run them with VENDOR_MANAGEMENT_CONFIG=examples/company.sample.json"
+	@echo "  make eval       - Drive the samples through need check, approve, reject, review and exit with the real scripts"
 	@echo ""
 	@echo "Approval commands (no make target; add --help for options):"
 	@echo "  python3 -m scripts.request_approvals --ticket <id> - Ask each approver on the route"
@@ -67,7 +70,14 @@ clean:
 	@echo "✓ Clean complete"
 
 test:
-	cd "$(dir $(abspath $(firstword $(MAKEFILE_LIST))))" && python3 -m unittest discover -s tests -v
+	cd "$(dir $(abspath $(firstword $(MAKEFILE_LIST))))" && python3 -m unittest discover -s tests -t . -v
+
+test-fork:
+	VENDOR_MANAGEMENT_CONFIG="$(dir $(abspath $(firstword $(MAKEFILE_LIST))))examples/company.sample.json" $(MAKE) test
+
+need:
+	@test -n "$(SAMPLE)" || { echo "usage: make need SAMPLE=<figma|otter>   e.g. make need SAMPLE=figma" >&2; exit 2; }
+	@python3 -m scripts.need_vendor $(SAMPLE)
 
 run:
 	@python3 -m scripts.run $(SAMPLE) $(if $(DIR),--dir $(DIR))

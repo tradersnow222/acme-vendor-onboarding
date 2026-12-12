@@ -1,63 +1,44 @@
 # Agent Guidelines
 
-This document provides guidance for AI agents working on the enterprise-vendor-management repository.
+Guidance for AI agents working on the enterprise-vendor-management repository.
 
-## Git Workflow
+## Git workflow
 
-Every change to this repository must follow these strict rules:
+1. Work on a new feature branch cut from `main`. Never commit or push to `main`.
+2. Open a pull request for every change, however small.
+3. Never merge your own pull request. The repo owner reviews and merges.
+4. Never force-push. Address feedback with a new commit.
+5. No co-author trailers on commits.
 
-### Mandatory Branch and PR Policy
+These are working rules, not a GitHub setting: `main` has no branch protection today and the repository ruleset is disabled, so nothing technical stops a direct push. Follow the rules anyway. `.cursor/rules/git-workflow.mdc` says the same.
 
-1. **Always work on a new feature branch** — never commit directly to `main`
-2. **Open a pull request** for every change, no matter how small
-3. **Never merge your own pull request** — Matt reviews and merges all PRs
-4. **Never force-push** — preserve commit history and add new commits to address feedback
-5. **Never push directly to `main`** — the main branch is protected and requires PR review
+Before you hand off: run `make test` and `make eval` once on the final commit, and paste the last lines in the pull request.
 
-### Commit Best Practices
+## What the repo is
 
-- **Write small, focused commits**: Each commit should represent one logical change
-- **Write clear commit messages**: Explain **why** the change was made, not just what changed
-  - ✓ Good: "Add field validation to catch missing business owner before routing"
-  - ✗ Bad: "Update script"
-- **Commit frequently**: Don't accumulate large changes; commit as you complete each piece
+Enterprise Vendor Management is a governed vendor lifecycle in four stages:
 
-### Workflow Summary
+1. **Do we even need a vendor?** `scripts/need_vendor.py` checks a named owner's `skip`, `partly` or `buy` decision against three alternatives: an existing tool, an internal build, and an AI agent such as Grok Bot.
+2. **Onboard.** Intake check, research pack, risk tier, routing, and approvals in a named person's own words.
+3. **Monitor usage and re-evaluate.** `scripts/usage_audit.py` ranks idle spend. `scripts/review.py` opens reviews and asks the stage 1 question again (`--need-check`).
+4. **Offboard or replace with Grok Bot.** `scripts/offboard.py` and the `offboard_*` scripts revoke, export, cancel and prove it.
 
-```
-1. Create feature branch from main
-2. Make changes and commit with clear messages
-3. Push branch to remote
-4. Open pull request with description
-5. Wait for Matt's review
-6. Address feedback with new commits
-7. Matt merges when approved
-```
+The company name, approvers, and policy live in `config/company.json`, which ships with demo values for Acme, a fictional company with synthesized people. A fork points `VENDOR_MANAGEMENT_CONFIG` at its own file (the older `VENDOR_ONBOARDING_CONFIG` still works).
 
-## Repository Purpose
+Built with Grok Bot (the front door for requesters and approvers), Cursor (rules, skills and scripts), and Cursor cloud agents (research packs).
 
-This repository implements Enterprise Vendor Management, a governed vendor workflow from intake to exit. The company name, approvers, stale-after hours, and the data-sensitivity rule live in `config/company.json`. The file ships with demo values for Acme, a fictional company with synthesized people.
+## Verify
 
-- **Intake**: Collect five required fields from requesters
-- **Research**: Build research packs from public sources via automated cloud agent
-- **Approval routing**: Route to manager (always) and Security (when vendor touches customer data)
+Use the `.cursor/skills/verify-vendor-management/` skill. It runs the doctor loop over every stage's scripts and expects `lifecycle check: 19 of 19 PASS`.
 
-The workflow is built with:
-- **Grok Bot**: Front door for requesters, status checks, and approval collection
-- **Cursor (Grok Build)**: Durable project structure with rules, skills, and scripts
-- **Cloud Agents**: Automated research pack generation via Cursor API
+## Data boundaries
 
-## Data Boundaries
+- Public data only for vendor facts: websites, trust pages, public pricing and docs.
+- Synthesized people, clearly labeled `[SYNTHESIZED]`.
+- No real customer data, secrets, or a forking company's confidential information in the repo.
 
-- **Public data only**: Website content, trust pages, public pricing, public documentation
-- **Synthesized data**: Sample requesters, approvers, and vendors clearly labeled as synthesized
-- **No real data**: Never use actual customer data or the forking company's confidential information
+## Approval policy
 
-## Approval Policy
-
-- **Manager approval required** for every vendor
-- **Security approval required** when the data-sensitivity rule in `config/company.json` says so
-- **Named person only**: Silence never counts as approval
-- **Audit trail**: Every approval records who, when, what they saw, and cost
-
-These guidelines ensure consistent, reviewable, and secure development of Enterprise Vendor Management.
+- Manager approval for every vendor; Security when the data-sensitivity rule says so; more roles by tier.
+- Named person only. Silence is never approval. Placeholder quotes such as `.` are refused.
+- Every decision records who, when, what they saw, and the cost in `runs/<id>/audit.csv`.

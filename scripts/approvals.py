@@ -7,7 +7,8 @@ from pathlib import Path
 
 CONFIG_PATH = Path(__file__).resolve().parent.parent / "config" / "company.json"
 # A fork sets this to its own JSON file. Unset, scripts read the demo config.
-CONFIG_ENV = "VENDOR_ONBOARDING_CONFIG"
+CONFIG_ENV = "VENDOR_MANAGEMENT_CONFIG"
+LEGACY_CONFIG_ENV = "VENDOR_ONBOARDING_CONFIG"  # older name, still read when the new one is unset
 
 TRANSITIONS = {
     "waiting": {"approved", "approved_with_conditions", "rejected"},
@@ -24,7 +25,8 @@ BLOCKED_NAME_WORDS = {
 
 def load_config(path=None):
     if not path:
-        path = os.environ.get(CONFIG_ENV, "").strip() or CONFIG_PATH
+        path = (os.environ.get(CONFIG_ENV, "").strip() or os.environ.get(LEGACY_CONFIG_ENV, "").strip()
+                or CONFIG_PATH)
     return json.loads(Path(path).read_text())
 
 

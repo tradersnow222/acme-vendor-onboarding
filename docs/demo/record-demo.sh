@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Plays the dry-run demo shown in the README GIF. Every command below really runs
-# against the repo, in a throwaway copy. Nothing is sent, no API key is read, no cost.
+# Plays the dry-run demo shown in the README GIF: the four lifecycle stages with the real
+# scripts, on the fork sample config (Northwind Goods), in a throwaway copy of the repo.
+# Nothing is sent, no API key is read, no cost.
 # Record it: asciinema rec --cols 104 --rows 30 -c "bash docs/demo/record-demo.sh" docs/demo/demo.cast
+# Render it: agg --font-size 16 docs/demo/demo.cast docs/demo/demo.gif
 set -e
 SRC="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK="$(mktemp -d)"
@@ -9,51 +11,32 @@ trap 'rm -rf "$WORK"' EXIT
 git -C "$SRC" ls-files -z | (cd "$SRC" && xargs -0 cp --parents -t "$WORK")
 cd "$WORK"
 export PYTHONDONTWRITEBYTECODE=1
+export VENDOR_MANAGEMENT_CONFIG="$WORK/examples/company.sample.json"
+unset CURSOR_API_KEY
+export VENDOR_MANAGEMENT_REPO="https://github.com/example-co/vendor-management"  # the throwaway copy has no git remote
 
-green=$'\033[1;32m'; dim=$'\033[2m'; off=$'\033[0m'
+green=$'\033[1;32m'; dim=$'\033[2m'; bold=$'\033[1m'; off=$'\033[0m'
 say()  { printf '%s%s%s\n' "$dim" "$1" "$off"; }
+stage() { printf '\033[2J\033[H%s%s%s\n' "$bold" "$1" "$off"; say "$2"; }
 type_cmd() {
   printf '%s$ %s' "$green" "$off"
   local s="$1" i
-  for ((i = 0; i < ${#s}; i++)); do printf '%s' "${s:i:1}"; sleep 0.01; done
+  for ((i = 0; i < ${#s}; i++)); do printf '%s' "${s:i:1}"; sleep 0.012; done
   printf '\n'
 }
-run() { type_cmd "$1"; sleep 0.3; eval "${2:-$1}"; sleep "${3:-1.5}"; }
+run() { type_cmd "$1"; sleep 0.3; eval "$1"; sleep "${2:-2}"; }
 
-# The 11 factual answers for each synthesized request. The script picks the tier from them.
-COMMON=(--tickets-dir demo/tickets --runs-dir demo/runs --checked oauth_scopes --checked privacy_policy)
-low_answers=(--privacy "Stores internal mockups only."
-  --answer "q1_purpose=Internal design mockups" --answer q2_handles_data=no --answer q3_data_types=
-  --answer q4_ai_training=no --answer q5_sso_or_oauth=no --answer q6_access=none
-  --answer q7_critical_impact=no --answer q8_spend=0 --answer q9_countries=US
-  --answer q10_subprocessors=no --answer "q11_budget_owner=Riley Quinn [SYNTHESIZED]")
-medium_answers=(--privacy "Holds customer support email." --oauth https://www.googleapis.com/auth/drive.readonly
-  --answer "q1_purpose=Customer support desk" --answer q2_handles_data=yes
-  --answer "q3_data_types=customer personal data" --answer q4_ai_training=no
-  --answer q5_sso_or_oauth=yes --answer q6_access=read-only --answer q7_critical_impact=no
-  --answer q8_spend=3576 --answer q9_countries=US --answer q10_subprocessors=yes
-  --answer "q11_budget_owner=Priya Raman [SYNTHESIZED]")
-high_answers=(--privacy "Records calls and trains models."
-  --answer "q1_purpose=AI call recorder" --answer q2_handles_data=yes
-  --answer "q3_data_types=customer personal data, PHI" --answer q4_ai_training=yes
-  --answer q5_sso_or_oauth=yes --answer q6_access=privileged --answer q7_critical_impact=yes
-  --answer q8_spend=50000 --answer q9_countries=US --answer q10_subprocessors=yes
-  --answer "q11_budget_owner=Marisol Vega [SYNTHESIZED]")
-
-printf '\033[2J\033[H'
-say "# Dry run. No network, no API key, no spend. People in the data are synthesized."
-sleep 1.5
-say "# 1. One request, start to finish up to the approvers"
-run "make run SAMPLE=zendesk DIR=demo 2>&1 | head -7" "make -s run SAMPLE=zendesk DIR=demo 2>&1 | head -7" 2.5
-say "# 2. Three requests, three tiers. Each tier picks its approvers."
-make -s run SAMPLE=figma DIR=demo >/dev/null 2>&1
-make -s run SAMPLE=otter DIR=demo >/dev/null 2>&1
-say "#    (the 11 --answer flags are cut from the screen; see docs/demo/record-demo.sh)"
-run "python3 -m scripts.tier --ticket VR-0002 --answer ... # internal mockups, no data" \
-    'python3 -m scripts.tier --ticket VR-0002 "${COMMON[@]}" "${low_answers[@]}"' 1.2
-run "python3 -m scripts.tier --ticket VR-0001 --answer ... # customer data, SSO" \
-    'python3 -m scripts.tier --ticket VR-0001 "${COMMON[@]}" "${medium_answers[@]}"' 1.2
-run "python3 -m scripts.tier --ticket VR-0004 --answer ... # health data, trains AI" \
-    'python3 -m scripts.tier --ticket VR-0004 "${COMMON[@]}" "${high_answers[@]}"' 2.5
-say "# 3. The whole lifecycle with the real scripts: approve, reject, review, exit"
-run "make eval | tail -3" "make -s eval 2>&1 | tail -3" 3
+stage "Enterprise Vendor Management: four stages, real scripts" \
+      "# Dry run on the fork sample config (Northwind Goods). People are synthesized."
+sleep 2
+stage "1. Do we even need a vendor?" "# Weigh an existing tool, an internal build, and an AI agent. A named owner decides."
+run "make need SAMPLE=otter" 3
+run "make need SAMPLE=figma | head -1" 2.5
+stage "2. Onboard" "# Figma is low risk: the script picks the tier and stops at the named approver."
+run "make run SAMPLE=figma DIR=demo | head -8 | cut -c1-100" 3.5
+stage "3. Monitor usage and re-evaluate" "# Rank paid vendors nobody uses. Reviews ask the stage 1 question again."
+run "python3 -m scripts.usage_audit | head -9" 3.5
+stage "4. Offboard or replace with Grok Bot" "# Lumen Notes is dormant: export, revoke, cancel, stop billing, each with proof."
+run "python3 -m scripts.offboard_run lumen | tail -5 | cut -c1-100" 3
+say "# The whole lifecycle, checked end to end"
+run "make eval | tail -3" 4

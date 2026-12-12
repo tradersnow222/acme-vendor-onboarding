@@ -1,0 +1,28 @@
+{
+  "request_id": "NV-0001",
+  "vendor": "Figma",
+  "stage": "pre_onboarding",
+  "need": "Product design needs a shared design canvas for a 90-day pilot: mockups, comments and handoff to engineering.",
+  "alternatives": {
+    "existing_tool": {
+      "option": "Slide decks and the shared drive",
+      "verdict": "no",
+      "why": "No shared canvas, no components, and no developer handoff from slides."
+    },
+    "internal_build": {
+      "option": "Build an internal mockup tool",
+      "verdict": "no",
+      "why": "Months of engineering for a tool that is not our product."
+    },
+    "ai_agent": {
+      "option": "Grok Bot",
+      "verdict": "partly",
+      "why": "Drafts copy and first sketches, but it is not a live multi-person design canvas."
+    }
+  },
+  "decision": "buy",
+  "approver": "Marcus Bell [SYNTHESIZED]",
+  "rationale": "Nothing we already have gives designers a shared canvas, so buy a 5-seat pilot and review at renewal.",
+  "decided_at": "2026-10-08T16:00:00-07:00",
+  "data_label": "SYNTHESIZED"
+}

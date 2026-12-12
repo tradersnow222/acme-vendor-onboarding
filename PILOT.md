@@ -23,7 +23,7 @@ Then change `company_name`, `approvers`, `approver_emails`, and `stale_after_hou
 **Try the sample unchanged.** Keep the Acme demo file and point at the sample:
 
 ```bash
-export VENDOR_ONBOARDING_CONFIG="$PWD/examples/company.sample.json"
+export VENDOR_MANAGEMENT_CONFIG="$PWD/examples/company.sample.json"
 ```
 
 `examples/company.sample.json` is ordinary JSON. Loading it needs no code change. Each field has a note under `_comments`. Scripts ignore `_comments`.
@@ -218,7 +218,7 @@ Northwind Goods vendor register: 1 approved vendor(s)
 VR-0002 Figma, Inc.: tier medium, owner Marcus Bell [SYNTHESIZED], Product Design Lead, next review 2027-11-25, renewal 2027-01-24 (notice by 2026-12-25), active
 ```
 
-The first line uses your `company_name`. `make eval` uses it too. With this config the register step prints `Northwind Goods vendor register`, and the run ends with `lifecycle check: 17 of 17 PASS`. `make test` still expects the Acme demo.
+The first line uses your `company_name`. `make eval` uses it too. With this config the register step prints `Northwind Goods vendor register`, and the run ends with `lifecycle check: 19 of 19 PASS`. `make test` still expects the Acme demo.
 
 </details>
 
@@ -278,6 +278,6 @@ The last command prints `closed at 2026-12-01T16:05:00-08:00`. A closed exit dro
 - The nudge timer is `stale_after_hours` from your config (48 in the sample, 20 in the Acme demo). Silence only nudges. It never counts as approval.
 - Tiering is a tiering policy the company sets. The checks that re-read the evidence are checks the company configures. A Low timeout escalates and never auto-approves. With `auto_decide` left false, nothing is auto-approved or auto-rejected.
 - A ticket is created from a sample file in `data/samples/` (`figma`, `zendesk`, `asana`, `otter`). There is no other way to open one.
-- `make test` proves the Acme demo config. `make eval` on this sample config ends with `lifecycle check: 17 of 17 PASS`. The register line uses `company_name`, so it prints `Northwind Goods vendor register`.
+- `make test` proves the Acme demo config (the tests pin it; `make test-fork` runs them with this sample set). `make eval` on this sample config ends with `lifecycle check: 19 of 19 PASS`. The register line uses `company_name`, so it prints `Northwind Goods vendor register`.
 - Rows written for access, evidence, a contract, sub-processors, a review, and an exit take `people_label` from the config when that label is PUBLIC, SYNTHESIZED, or ASSUMPTION. Approval, close-out, and withdraw still write `SYNTHESIZED`. Close-out and withdraw leave out what was seen and who else could do the step.
 - Exit sign-off must be the approver for `lifecycle.exit_signoff_role` (security when that key is absent). On this sample that is Evan Cho. If one person recorded every proof, that person cannot also sign. Close still needs proof on every item and a signature of the list as it stands.
