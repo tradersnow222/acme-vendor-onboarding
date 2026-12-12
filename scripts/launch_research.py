@@ -16,7 +16,8 @@ from scripts.ticket import TICKETS_DIR, read_ticket, ticket_path
 
 API_URL = "https://api.cursor.com/v1/agents"
 REPO_ROOT = Path(__file__).resolve().parent.parent
-REPO_ENV = "VENDOR_ONBOARDING_REPO"
+REPO_ENV = "VENDOR_MANAGEMENT_REPO"
+LEGACY_REPO_ENV = "VENDOR_ONBOARDING_REPO"
 EXAMPLE = "example: python3 -m scripts.launch_research --ticket VR-0001"
 NO_KEY = "CURSOR_API_KEY is not set; export it or run without --live for a dry run"
 EPILOG = """examples:
@@ -24,7 +25,7 @@ EPILOG = """examples:
       dry run: print the request without sending it
   CURSOR_API_KEY=... python3 -m scripts.launch_research --ticket VR-0001 --live
       launch the research agent and record it on the ticket
-The repo URL is VENDOR_ONBOARDING_REPO, or git remote origin when that variable is unset."""
+The repo URL is VENDOR_MANAGEMENT_REPO (or the older VENDOR_ONBOARDING_REPO), or git remote origin when neither is set."""
 
 
 def build_prompt(ticket):
@@ -72,7 +73,7 @@ def git_origin_url():
 
 
 def repo_url():
-    raw = os.environ.get(REPO_ENV, "").strip() or git_origin_url()
+    raw = os.environ.get(REPO_ENV, "").strip() or os.environ.get(LEGACY_REPO_ENV, "").strip() or git_origin_url()
     return normalize_repo_url(raw) if raw else ""
 
 
@@ -142,7 +143,7 @@ def main(argv):
 
     body = build_body(ticket, args.model)
     if not body["repos"][0]["url"]:
-        print(f"Set {REPO_ENV} or add a git remote named origin. {EXAMPLE}", file=sys.stderr)
+        print(f"Set {REPO_ENV} (or {LEGACY_REPO_ENV}) or add a git remote named origin. {EXAMPLE}", file=sys.stderr)
         return 2
     if not args.live:
         print_dry_run(body)

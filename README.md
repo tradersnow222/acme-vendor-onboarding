@@ -132,7 +132,7 @@ The sample walk below needs none of them. Slack and email notices stay off until
 | Variable | When |
 |---|---|
 | `VENDOR_ONBOARDING_CONFIG` | Path to your company JSON. Default is `config/company.json`. See [PILOT.md](PILOT.md). |
-| `VENDOR_ONBOARDING_REPO` | Repo URL the research agent clones. Default is `git remote get-url origin`, with any credentials removed. |
+| `VENDOR_MANAGEMENT_REPO` | Repo URL the research agent clones. The older `VENDOR_ONBOARDING_REPO` is still read when this is unset. Default is `git remote get-url origin`, with any credentials removed. |
 | `CURSOR_API_KEY` | Only if you pass `--live`. Dry run is the default and sends nothing. |
 | `APPROVAL_SLACK_WEBHOOK_URL` | Slack incoming webhook for an approval notice. Unset skips Slack. |
 | `APPROVAL_SMTP_HOST` | SMTP host for an approval notice. Unset skips email. Port, user, password, and from are in [DATA-HANDLING.md](DATA-HANDLING.md). |

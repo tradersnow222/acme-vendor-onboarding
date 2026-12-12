@@ -307,7 +307,7 @@ Approval sits in the middle. Someone still has to record what the vendor can rea
 <details><summary>Folder Layout</summary>
 
 ```
-acme-vendor-onboarding/
+enterprise-vendor-management/
 ├── scripts/                    # Python scripts (intake, routing, approvals, audit, status, Cursor API)
 ├── tests/                      # Unit tests (make test)
 ├── data/samples/               # Sample vendor requests (synthesized)

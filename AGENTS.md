@@ -1,6 +1,6 @@
 # Agent Guidelines
 
-This document provides guidance for AI agents working on the acme-vendor-onboarding repository.
+This document provides guidance for AI agents working on the enterprise-vendor-management repository.
 
 ## Git Workflow
 

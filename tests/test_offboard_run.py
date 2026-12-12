@@ -12,7 +12,7 @@ CASES = REPO / "data" / "samples" / "offboard" / "cases"
 
 def run_sample(name, env=None):
     env = dict(os.environ if env is None else env)
-    env.setdefault("VENDOR_ONBOARDING_REPO", "https://github.com/example-co/vendor-onboarding")
+    env.setdefault("VENDOR_MANAGEMENT_REPO", "https://github.com/example-co/vendor-onboarding")
     with tempfile.TemporaryDirectory() as base:
         result = subprocess.run(
             [sys.executable, "-m", "scripts.offboard_run", name, "--dir", base],

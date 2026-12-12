@@ -51,7 +51,7 @@ Other environment variables, only if you need them:
 | Variable | When |
 |---|---|
 | `VENDOR_ONBOARDING_CONFIG` | Path to your company JSON. Unset means `config/company.json`. |
-| `VENDOR_ONBOARDING_REPO` | Repo URL the research agent would clone. Default is `git remote get-url origin`, with any credentials removed. Leave it unset for this pilot. |
+| `VENDOR_MANAGEMENT_REPO` | Repo URL the research agent would clone. The older `VENDOR_ONBOARDING_REPO` is still read when this is unset. Default is `git remote get-url origin`, with any credentials removed. Leave it unset for this pilot. |
 | `CURSOR_API_KEY` | Only for `--live`. Do not set it for this walkthrough. |
 | `APPROVAL_SLACK_WEBHOOK_URL` | Slack incoming webhook. Placeholder: `https://hooks.slack.com/services/EXAMPLE/EXAMPLE/EXAMPLE`. Unset skips Slack. Leave unset for this walkthrough. |
 | `APPROVAL_SMTP_HOST` | SMTP host. Placeholder: `smtp.example.com`. Unset skips email. |

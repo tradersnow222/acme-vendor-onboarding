@@ -323,7 +323,7 @@ class OffboardGateTest(GateBase):
         self.assertEqual((pack_dir / "offboard_pack.json").read_text(), "KEEP")
         self.assertEqual((pack_dir / "fetch_log.csv").read_text(), "KEEP")
         env = {key: value for key, value in os.environ.items() if key != "CURSOR_API_KEY"}
-        env["VENDOR_ONBOARDING_REPO"] = "https://github.com/example-co/vendor-onboarding"
+        env["VENDOR_MANAGEMENT_REPO"] = "https://github.com/example-co/vendor-onboarding"
         live = run("launch_offboard_research", "--ticket", "VO-0001", "--live",
                    "--at", "2026-12-15T09:00:00-08:00", *self.dirs, env=env)
         self.assertEqual(live.returncode, 1, live.stdout + live.stderr)
