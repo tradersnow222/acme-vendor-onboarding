@@ -288,6 +288,29 @@ def at_least(tier, floor):
     return TIERS[max(TIERS.index(tier), TIERS.index(floor))]
 
 
+def route_for_tier(policy, tier, triggers, sanctions_status=None):
+    """Base roles for this tier, plus extra approvers for triggers that fired.
+
+    Same rules assign_tier uses. spend_threshold adds finance only on a high tier.
+    A potential sanctions match adds the sanctions reviewer.
+    """
+    route = list((policy.get("routes") or {}).get(tier) or ["manager"])
+    fired = set(triggers or [])
+    for name, roles in (policy.get("extra_approvers") or {}).items():
+        if name not in fired:
+            continue
+        if name == "spend_threshold" and tier != "high":
+            continue
+        for role in roles:
+            if role not in route:
+                route.append(role)
+    if sanctions_status == "potential":
+        reviewer = policy.get("sanctions_reviewer") or "security"
+        if reviewer not in route:
+            route.append(reviewer)
+    return route or ["manager"]
+
+
 def tier_from_score(score, policy):
     low_max = policy["score"].get("low_max", 2)
     medium_max = policy["score"].get("medium_max", 5)
@@ -396,21 +419,8 @@ def assign_tier(scope, config=None, vendor_name="", intake_customer_data=False):
     elif sanctions["status"] == "potential":
         tier = at_least(tier, "medium")
 
-    route = list(policy["routes"].get(tier) or ["manager"])
-    for name, roles in (policy.get("extra_approvers") or {}).items():
-        if name not in fired:
-            continue
-        if name == "spend_threshold" and tier != "high":
-            continue
-        for role in roles:
-            if role not in route:
-                route.append(role)
-    if sanctions["status"] == "potential":
-        reviewer = policy.get("sanctions_reviewer") or "security"
-        if reviewer not in route:
-            route.append(reviewer)
-    if not route:
-        route = ["manager"]
+    ordered = [name for name in TRIGGER_ORDER if name in fired]
+    route = route_for_tier(policy, tier, ordered, sanctions["status"])
 
     if sanction_hit:
         decision = "reject"
@@ -418,7 +428,6 @@ def assign_tier(scope, config=None, vendor_name="", intake_customer_data=False):
         decision = "human"
     else:
         decision = "approve"
-    ordered = [name for name in TRIGGER_ORDER if name in fired]
     return {
         "tier": tier,
         "score": score,

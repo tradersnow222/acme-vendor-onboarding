@@ -1,4 +1,5 @@
 import csv
+import json
 import subprocess
 import sys
 import tempfile
@@ -199,6 +200,26 @@ class RequestApprovalsTest(unittest.TestCase):
                          "example: python3 -m scripts.request_approvals --ticket VR-0001 --at 2026-10-08T09:36:00-07:00")
         self.assertEqual(self.ticket_file.read_bytes(), before)
         self.assertFalse(audit_path("VR-0001", self.runs).exists())
+
+    def test_raised_tier_keeps_finance_when_scope_is_below_it(self):
+        figma = load_sample("figma")
+        create_ticket("VR-0002", figma["expected"]["intake"]["fields"], self.tickets)
+        self.mark_research_done("VR-0002")
+        cases = json.loads((SAMPLES_DIR / "tier-cases.json").read_text())
+        ticket = read_ticket("VR-0002", self.tickets)
+        ticket["scope"] = {**cases["clear_low"], "q8_spend": "20000"}
+        ticket["verification"] = {"status": "needs_review", "tier": "high"}
+        write_ticket(ticket, "VR-0002", self.tickets)
+        result = self.run_request("--ticket", "VR-0002", "--at", figma["messages"][0]["time"],
+                                  "--today", "2026-10-09")
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        ticket = read_ticket("VR-0002", self.tickets)
+        self.assertIn("finance", ticket["route"])
+        self.assertNotIn("executive", ticket["route"])
+        self.assertEqual(ticket["approvers"]["finance"]["decision"], "waiting")
+        self.assertEqual(ticket["approvers"]["finance"]["requested_at"], figma["messages"][0]["time"])
+        self.assertIn("legal", ticket["route"])
+        self.assertIn("privacy", ticket["route"])
 
 
 if __name__ == "__main__":

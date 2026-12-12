@@ -92,8 +92,34 @@ def condition_warning(ticket, now):
             f"pending conditions: {'; '.join(pending)}")
 
 
+def approvers_for_status(ticket):
+    """Every role on the route, then any approver kept off the route.
+
+    A route role with no approver row is waiting and has not been requested.
+    status-and-audit.mdc: the status view lists each approver on the request.
+    """
+    stored = ticket.get("approvers") or {}
+    ordered = []
+    for role in ticket.get("route") or []:
+        if role not in ordered:
+            ordered.append(role)
+    for role in stored:
+        if role not in ordered:
+            ordered.append(role)
+    shown = {}
+    for role in ordered:
+        if role in stored:
+            shown[role] = stored[role]
+        else:
+            shown[role] = {
+                "name": None, "decision": "waiting", "at": None, "conditions": [],
+                "not_requested": True,
+            }
+    return shown
+
+
 def build_status(ticket, audit_rows, now):
-    approvers = ticket["approvers"]
+    approvers = approvers_for_status(ticket)
     final_decision = ticket.get("final_decision")
     verification = ticket.get("verification") or {}
     if final_decision == "withdrawn":
@@ -122,6 +148,7 @@ def build_status(ticket, audit_rows, now):
             role: {
                 **{key: a[key] for key in ("name", "decision", "at", "conditions")},
                 **({"condition_status": a["condition_status"]} if a.get("condition_status") else {}),
+                **({"not_requested": True} if a.get("not_requested") else {}),
             }
             for role, a in approvers.items()
         },
@@ -176,7 +203,8 @@ def format_status(request_id, status):
         if status.get("tier"):
             lines.append(f"tier: {status['tier']}")
         for role, a in status["approvers"].items():
-            line = f"{role}: {a['name'] or '-'}, {a['decision']}, {a['at'] or '-'}"
+            decision = "waiting / not yet requested" if a.get("not_requested") else a["decision"]
+            line = f"{role}: {a['name'] or '-'}, {decision}, {a['at'] or '-'}"
             if a["conditions"]:
                 labeled = [f"{text} ({state})" for text, state in condition_states(a)]
                 line += f"; conditions: {'; '.join(labeled)}"

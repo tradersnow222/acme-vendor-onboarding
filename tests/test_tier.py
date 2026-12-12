@@ -444,5 +444,191 @@ class VerificationTest(unittest.TestCase):
         self.assertNotIn("triage", evidence)
 
 
+MEDIUM_ANSWERS = scope_from({
+    "q1_purpose": "Customer support desk",
+    "q2_handles_data": "yes",
+    "q3_data_types": "customer personal data",
+    "q5_sso_or_oauth": "yes",
+    "q6_access": "read-only",
+    "q8_spend": "3576",
+    "q10_subprocessors": "yes",
+    "q11_budget_owner": "Priya Raman [SYNTHESIZED]",
+})
+PII_ANSWERS = scope_from({
+    "q2_handles_data": "yes",
+    "q3_data_types": "customer personal data",
+})
+HIGH_ANSWERS = scope_from({
+    "q2_handles_data": "yes",
+    "q3_data_types": "customer personal data",
+    "q5_sso_or_oauth": "yes",
+    "q7_critical_impact": "yes",
+    "q8_spend": "50000",
+    "q10_subprocessors": "yes",
+})
+ROUTE_ROLES = ("manager", "security", "privacy", "legal")
+
+
+class TierRouteSyncTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.tickets = Path(self.tmp.name) / "tickets"
+        self.runs = Path(self.tmp.name) / "runs"
+        self.zendesk = load_sample("zendesk")
+        self.figma = load_sample("figma")
+        create_ticket("VR-0001", self.zendesk["expected"]["intake"]["fields"], self.tickets)
+        create_ticket("VR-0002", self.figma["expected"]["intake"]["fields"], self.tickets)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def tier(self, request_id, answers, at=AT, docs=True, oauth=None, privacy=None):
+        argv = [sys.executable, "-m", "scripts.tier", "--ticket", request_id, "--at", at,
+                "--tickets-dir", str(self.tickets), "--runs-dir", str(self.runs)]
+        if docs:
+            argv.extend(["--checked", "oauth_scopes", "--checked", "privacy_policy",
+                         "--privacy", privacy or "Stores internal notes."])
+        if oauth:
+            argv.extend(["--oauth", oauth])
+        for key, value in answers.items():
+            argv.extend(["--answer", f"{key}={value}"])
+        return subprocess.run(argv, cwd=REPO, capture_output=True, text=True)
+
+    def status(self, request_id):
+        return subprocess.run(
+            [sys.executable, "-m", "scripts.status", "--ticket", request_id,
+             "--tickets-dir", str(self.tickets), "--runs-dir", str(self.runs), "--now", AT],
+            cwd=REPO, capture_output=True, text=True,
+        )
+
+    def test_medium_zendesk_tier_lists_privacy_and_legal(self):
+        result = self.tier(
+            "VR-0001", MEDIUM_ANSWERS, oauth="https://www.googleapis.com/auth/drive.readonly",
+            privacy="Holds customer support email.")
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        ticket = read_ticket("VR-0001", self.tickets)
+        names = load_config()["approvers"]
+        self.assertEqual(ticket["tier"]["tier"], "medium")
+        self.assertEqual(ticket["route"], list(ROUTE_ROLES))
+        for role in ROUTE_ROLES:
+            self.assertEqual(ticket["approvers"][role]["decision"], "waiting")
+            self.assertEqual(ticket["approvers"][role]["name"], names[role])
+            self.assertEqual(ticket["approvers"][role]["requested_at"], AT)
+        shown = self.status("VR-0001")
+        self.assertEqual(shown.returncode, 0, shown.stderr)
+        self.assertEqual(shown.stdout.splitlines()[0], "VR-0001: waiting")
+        role_lines = [line for line in shown.stdout.splitlines() if line.split(":", 1)[0] in ROUTE_ROLES]
+        self.assertEqual([line.split(":", 1)[0] for line in role_lines], list(ROUTE_ROLES))
+        for role, line in zip(ROUTE_ROLES, role_lines):
+            self.assertIn(names[role], line)
+            self.assertIn("waiting", line)
+
+    def test_request_then_tier_keeps_existing_rows(self):
+        from scripts.write_back import write_ticket
+        ticket = read_ticket("VR-0001", self.tickets)
+        ticket["research"]["status"] = "done"
+        write_ticket(ticket, "VR-0001", self.tickets)
+        asked = subprocess.run(
+            [sys.executable, "-m", "scripts.request_approvals", "--ticket", "VR-0001",
+             "--at", "2026-10-08T09:36:00-07:00", "--today", "2026-10-08",
+             "--tickets-dir", str(self.tickets), "--runs-dir", str(self.runs)],
+            cwd=REPO, capture_output=True, text=True,
+        )
+        self.assertEqual(asked.returncode, 0, asked.stderr + asked.stdout)
+        before = read_ticket("VR-0001", self.tickets)
+        self.assertEqual(list(before["approvers"]), ["manager", "security"])
+        result = self.tier(
+            "VR-0001", MEDIUM_ANSWERS, oauth="https://www.googleapis.com/auth/drive.readonly",
+            privacy="Holds customer support email.")
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        ticket = read_ticket("VR-0001", self.tickets)
+        self.assertEqual(ticket["route"], list(ROUTE_ROLES))
+        self.assertEqual(ticket["approvers"]["manager"], before["approvers"]["manager"])
+        self.assertEqual(ticket["approvers"]["security"], before["approvers"]["security"])
+        self.assertEqual(ticket["approvers"]["privacy"]["decision"], "waiting")
+        self.assertEqual(ticket["approvers"]["legal"]["decision"], "waiting")
+        self.assertEqual(ticket["approvers"]["privacy"]["requested_at"], AT)
+        outcomes = [row["outcome"] for row in read_audit("VR-0001", self.runs)]
+        self.assertEqual(outcomes.count("manager asked"), 1)
+        self.assertEqual(outcomes.count("security asked"), 1)
+        self.assertIn("privacy asked", outcomes)
+        self.assertIn("legal asked", outcomes)
+
+    def test_clear_low_stays_manager_and_subprocessors_stay_manager_security(self):
+        low = self.tier("VR-0002", scope_from({}))
+        self.assertEqual(low.returncode, 0, low.stderr + low.stdout)
+        ticket = read_ticket("VR-0002", self.tickets)
+        self.assertEqual(ticket["tier"]["tier"], "low")
+        self.assertEqual(ticket["route"], ["manager"])
+        self.assertEqual(list(ticket["approvers"]), ["manager"])
+        shown = self.status("VR-0002")
+        self.assertIn("\nmanager:", "\n" + shown.stdout)
+        self.assertNotIn("\nsecurity:", "\n" + shown.stdout)
+
+        medium = self.tier("VR-0002", scope_from({"q10_subprocessors": "yes"}))
+        self.assertEqual(medium.returncode, 0, medium.stderr + medium.stdout)
+        ticket = read_ticket("VR-0002", self.tickets)
+        self.assertEqual(ticket["tier"]["tier"], "medium")
+        self.assertEqual(ticket["route"], ["manager", "security"])
+        self.assertEqual(list(ticket["approvers"]), ["manager", "security"])
+        self.assertNotIn("privacy", ticket["route"])
+        self.assertNotIn("legal", ticket["route"])
+
+    def test_high_and_raised_tier_keep_extra_approvers(self):
+        high = self.tier("VR-0002", HIGH_ANSWERS)
+        self.assertEqual(high.returncode, 0, high.stderr + high.stdout)
+        ticket = read_ticket("VR-0002", self.tickets)
+        self.assertEqual(ticket["tier"]["tier"], "high")
+        self.assertIn("spend_threshold", ticket["tier"]["triggers"])
+        self.assertIn("critical_impact", ticket["tier"]["triggers"])
+        self.assertIn("finance", ticket["route"])
+        self.assertIn("executive", ticket["route"])
+        self.assertEqual(ticket["approvers"]["finance"]["decision"], "waiting")
+        self.assertEqual(ticket["approvers"]["executive"]["decision"], "waiting")
+
+        create_ticket("VR-0003", self.figma["expected"]["intake"]["fields"], self.tickets)
+        raised = self.tier("VR-0003", scope_from({"q8_spend": "20000"}), docs=False)
+        self.assertEqual(raised.returncode, 0, raised.stderr + raised.stdout)
+        ticket = read_ticket("VR-0003", self.tickets)
+        self.assertEqual(ticket["tier"]["tier"], "high")
+        self.assertIn("finance", ticket["route"])
+        self.assertNotIn("executive", ticket["route"])
+        self.assertIn("finance", ticket["approvers"])
+        verifier = [row["outcome"] for row in read_audit("VR-0003", self.runs) if row["step"] == "Verifier"]
+        verified = [row["outcome"] for row in read_audit("VR-0003", self.runs) if row["step"] == "Verification"]
+        self.assertTrue(verifier and all("tier=medium" in text for text in verifier))
+        self.assertTrue(any("tier=high" in text for text in verified))
+
+    def test_retier_drops_waiting_privacy_and_keeps_a_recorded_decision(self):
+        waiting = self.tier("VR-0002", PII_ANSWERS)
+        self.assertEqual(waiting.returncode, 0, waiting.stderr + waiting.stdout)
+        self.assertEqual(read_ticket("VR-0002", self.tickets)["approvers"]["privacy"]["decision"], "waiting")
+        cleared = self.tier("VR-0002", scope_from({}), at="2026-10-09T15:00:00-07:00")
+        self.assertEqual(cleared.returncode, 0, cleared.stderr + cleared.stdout)
+        gone = read_ticket("VR-0002", self.tickets)
+        self.assertNotIn("privacy", gone["approvers"])
+        self.assertNotIn("security", gone["approvers"])
+        self.assertEqual(gone["route"], ["manager"])
+
+        kept = self.tier("VR-0002", PII_ANSWERS, at="2026-10-09T16:00:00-07:00")
+        self.assertEqual(kept.returncode, 0, kept.stderr + kept.stdout)
+        privacy = load_config()["approvers"]["privacy"]
+        recorded = subprocess.run(
+            [sys.executable, "-m", "scripts.record_approval", "--ticket", "VR-0002",
+             "--tickets-dir", str(self.tickets), "--runs-dir", str(self.runs),
+             "--role", "privacy", "--name", privacy, "--decision", "approved",
+             "--quote", "Privacy review is complete.", "--at", "2026-10-09T17:00:00-07:00"],
+            cwd=REPO, capture_output=True, text=True,
+        )
+        self.assertEqual(recorded.returncode, 0, recorded.stderr + recorded.stdout)
+        saved = read_ticket("VR-0002", self.tickets)["approvers"]["privacy"]
+        again = self.tier("VR-0002", scope_from({}), at="2026-10-09T18:00:00-07:00")
+        self.assertEqual(again.returncode, 0, again.stderr + again.stdout)
+        ticket = read_ticket("VR-0002", self.tickets)
+        self.assertNotIn("privacy", ticket["route"])
+        self.assertEqual(ticket["approvers"]["privacy"], saved)
+        self.assertEqual(ticket["approvers"]["privacy"]["decision"], "approved")
+
+
 if __name__ == "__main__":
     unittest.main()
