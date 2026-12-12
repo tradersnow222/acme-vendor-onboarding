@@ -1,0 +1,603 @@
+{
+  "as_of": "2026-12-01",
+  "label": "[SYNTHESIZED]",
+  "vendors": [
+    {
+      "vendor_id": "idle-59",
+      "request_id": "VT-idle-59",
+      "name": "idle-59",
+      "legal_name": "idle-59, Inc.",
+      "website": "https://example.com/idle-59",
+      "monthly_spend": 100,
+      "paid_seats": 10,
+      "active_seats": 0,
+      "active_users": 0,
+      "last_active_date": "2026-10-03",
+      "low_usage_since": "2026-10-03",
+      "renewal_date": "2027-06-01",
+      "auto_renew": false,
+      "business_owner": {
+        "name": "Pat Example [SYNTHESIZED]",
+        "status": "active"
+      },
+      "expected": {
+        "recommendation": "keep",
+        "flags": [],
+        "route": [],
+        "high_risk": false,
+        "days_since_use": 59
+      }
+    },
+    {
+      "vendor_id": "idle-60",
+      "request_id": "VT-idle-60",
+      "name": "idle-60",
+      "legal_name": "idle-60, Inc.",
+      "website": "https://example.com/idle-60",
+      "monthly_spend": 100,
+      "paid_seats": 10,
+      "active_seats": 0,
+      "active_users": 0,
+      "last_active_date": "2026-10-02",
+      "low_usage_since": "2026-10-02",
+      "renewal_date": "2027-06-01",
+      "auto_renew": false,
+      "business_owner": {
+        "name": "Pat Example [SYNTHESIZED]",
+        "status": "active"
+      },
+      "expected": {
+        "recommendation": "offboard_standard",
+        "flags": [
+          "dormant"
+        ],
+        "route": [
+          "business_owner",
+          "finance"
+        ],
+        "high_risk": false,
+        "days_since_use": 60
+      }
+    },
+    {
+      "vendor_id": "util-15",
+      "request_id": "VT-util-15",
+      "name": "util-15",
+      "legal_name": "util-15, Inc.",
+      "website": "https://example.com/util-15",
+      "monthly_spend": 100,
+      "paid_seats": 20,
+      "active_seats": 3,
+      "active_users": 3,
+      "last_active_date": "2026-11-28",
+      "low_usage_since": "2026-08-01",
+      "renewal_date": "2027-06-01",
+      "auto_renew": false,
+      "business_owner": {
+        "name": "Pat Example [SYNTHESIZED]",
+        "status": "active"
+      },
+      "expected": {
+        "recommendation": "keep",
+        "flags": [],
+        "route": [],
+        "high_risk": false,
+        "seat_utilization_percent": 15
+      }
+    },
+    {
+      "vendor_id": "util-low",
+      "request_id": "VT-util-low",
+      "name": "util-low",
+      "legal_name": "util-low, Inc.",
+      "website": "https://example.com/util-low",
+      "monthly_spend": 100,
+      "paid_seats": 15,
+      "active_seats": 2,
+      "active_users": 2,
+      "last_active_date": "2026-11-28",
+      "low_usage_since": "2026-09-02",
+      "renewal_date": "2027-06-01",
+      "auto_renew": false,
+      "business_owner": {
+        "name": "Pat Example [SYNTHESIZED]",
+        "status": "active"
+      },
+      "expected": {
+        "recommendation": "rightsize",
+        "flags": [
+          "severely_underused"
+        ],
+        "route": [],
+        "high_risk": false,
+        "seat_utilization_percent": 13.3,
+        "recoverable_annual": 1040
+      }
+    },
+    {
+      "vendor_id": "util-89",
+      "request_id": "VT-util-89",
+      "name": "util-89",
+      "legal_name": "util-89, Inc.",
+      "website": "https://example.com/util-89",
+      "monthly_spend": 100,
+      "paid_seats": 10,
+      "active_seats": 1,
+      "active_users": 1,
+      "last_active_date": "2026-11-28",
+      "low_usage_since": "2026-09-03",
+      "renewal_date": "2027-06-01",
+      "auto_renew": false,
+      "business_owner": {
+        "name": "Pat Example [SYNTHESIZED]",
+        "status": "active"
+      },
+      "expected": {
+        "recommendation": "keep",
+        "flags": [],
+        "route": [],
+        "high_risk": false
+      }
+    },
+    {
+      "vendor_id": "renewal-45",
+      "request_id": "VT-renewal-45",
+      "name": "renewal-45",
+      "legal_name": "renewal-45, Inc.",
+      "website": "https://example.com/renewal-45",
+      "monthly_spend": 100,
+      "paid_seats": 10,
+      "active_seats": 1,
+      "active_users": 5,
+      "last_active_date": "2026-11-20",
+      "low_usage_since": "2026-11-20",
+      "renewal_date": "2027-01-15",
+      "auto_renew": true,
+      "business_owner": {
+        "name": "Pat Example [SYNTHESIZED]",
+        "status": "active"
+      },
+      "expected": {
+        "recommendation": "offboard_standard",
+        "flags": [
+          "renewal_notice_risk"
+        ],
+        "route": [
+          "business_owner",
+          "finance"
+        ],
+        "high_risk": false
+      }
+    },
+    {
+      "vendor_id": "renewal-46",
+      "request_id": "VT-renewal-46",
+      "name": "renewal-46",
+      "legal_name": "renewal-46, Inc.",
+      "website": "https://example.com/renewal-46",
+      "monthly_spend": 100,
+      "paid_seats": 10,
+      "active_seats": 1,
+      "active_users": 5,
+      "last_active_date": "2026-11-20",
+      "low_usage_since": "2026-11-20",
+      "renewal_date": "2027-01-16",
+      "auto_renew": true,
+      "business_owner": {
+        "name": "Pat Example [SYNTHESIZED]",
+        "status": "active"
+      },
+      "expected": {
+        "recommendation": "keep",
+        "flags": [],
+        "route": [],
+        "high_risk": false
+      }
+    },
+    {
+      "vendor_id": "renewal-manual",
+      "request_id": "VT-renewal-manual",
+      "name": "renewal-manual",
+      "legal_name": "renewal-manual, Inc.",
+      "website": "https://example.com/renewal-manual",
+      "monthly_spend": 100,
+      "paid_seats": 10,
+      "active_seats": 1,
+      "active_users": 5,
+      "last_active_date": "2026-11-20",
+      "low_usage_since": "2026-11-20",
+      "renewal_date": "2027-01-15",
+      "auto_renew": false,
+      "business_owner": {
+        "name": "Pat Example [SYNTHESIZED]",
+        "status": "active"
+      },
+      "expected": {
+        "recommendation": "keep",
+        "flags": [],
+        "route": [],
+        "high_risk": false
+      }
+    },
+    {
+      "vendor_id": "orphan-departed",
+      "request_id": "VT-orphan-departed",
+      "name": "orphan-departed",
+      "legal_name": "orphan-departed, Inc.",
+      "website": "https://example.com/orphan-departed",
+      "monthly_spend": 100,
+      "paid_seats": 10,
+      "active_seats": 10,
+      "active_users": 10,
+      "last_active_date": "2026-11-28",
+      "low_usage_since": "2026-11-28",
+      "renewal_date": "2027-06-01",
+      "auto_renew": false,
+      "business_owner": {
+        "name": "Casey Nguyen [SYNTHESIZED]",
+        "status": "departed"
+      },
+      "expected": {
+        "recommendation": "offboard_standard",
+        "flags": [
+          "orphaned"
+        ],
+        "route": [
+          "business_owner",
+          "finance"
+        ],
+        "high_risk": false,
+        "owner_from": "manager"
+      }
+    },
+    {
+      "vendor_id": "orphan-blank",
+      "request_id": "VT-orphan-blank",
+      "name": "orphan-blank",
+      "legal_name": "orphan-blank, Inc.",
+      "website": "https://example.com/orphan-blank",
+      "monthly_spend": 100,
+      "paid_seats": 10,
+      "active_seats": 10,
+      "active_users": 10,
+      "last_active_date": "2026-11-28",
+      "low_usage_since": "2026-11-28",
+      "renewal_date": "2027-06-01",
+      "auto_renew": false,
+      "business_owner": {
+        "name": "",
+        "status": "unassigned"
+      },
+      "expected": {
+        "recommendation": "offboard_standard",
+        "flags": [
+          "orphaned"
+        ],
+        "route": [
+          "business_owner",
+          "finance"
+        ],
+        "high_risk": false,
+        "owner_from": "manager"
+      }
+    },
+    {
+      "vendor_id": "duplicate-tool",
+      "request_id": "VT-duplicate-tool",
+      "name": "duplicate-tool",
+      "legal_name": "duplicate-tool, Inc.",
+      "website": "https://example.com/duplicate-tool",
+      "monthly_spend": 100,
+      "paid_seats": 10,
+      "active_seats": 10,
+      "active_users": 10,
+      "last_active_date": "2026-11-28",
+      "low_usage_since": "2026-11-28",
+      "renewal_date": "2027-06-01",
+      "auto_renew": false,
+      "business_owner": {
+        "name": "Pat Example [SYNTHESIZED]",
+        "status": "active"
+      },
+      "expected": {
+        "recommendation": "offboard_standard",
+        "flags": [
+          "duplicate"
+        ],
+        "route": [
+          "business_owner",
+          "finance"
+        ],
+        "high_risk": false
+      },
+      "approved_primary": "Asana"
+    },
+    {
+      "vendor_id": "customer-data",
+      "request_id": "VT-customer-data",
+      "name": "customer-data",
+      "legal_name": "customer-data, Inc.",
+      "website": "https://example.com/customer-data",
+      "monthly_spend": 100,
+      "paid_seats": 10,
+      "active_seats": 0,
+      "active_users": 0,
+      "last_active_date": "2026-08-01",
+      "low_usage_since": "2026-08-01",
+      "renewal_date": "2027-06-01",
+      "auto_renew": false,
+      "business_owner": {
+        "name": "Pat Example [SYNTHESIZED]",
+        "status": "active"
+      },
+      "expected": {
+        "recommendation": "offboard_high_risk",
+        "flags": [
+          "dormant",
+          "severely_underused"
+        ],
+        "route": [
+          "business_owner",
+          "finance",
+          "security",
+          "legal"
+        ],
+        "high_risk": true
+      },
+      "touches_customer_data": true
+    },
+    {
+      "vendor_id": "regulated",
+      "request_id": "VT-regulated",
+      "name": "regulated",
+      "legal_name": "regulated, Inc.",
+      "website": "https://example.com/regulated",
+      "monthly_spend": 100,
+      "paid_seats": 10,
+      "active_seats": 0,
+      "active_users": 0,
+      "last_active_date": "2026-10-02",
+      "low_usage_since": "2026-10-02",
+      "renewal_date": "2027-06-01",
+      "auto_renew": false,
+      "business_owner": {
+        "name": "Pat Example [SYNTHESIZED]",
+        "status": "active"
+      },
+      "expected": {
+        "recommendation": "offboard_high_risk",
+        "flags": [
+          "dormant"
+        ],
+        "route": [
+          "business_owner",
+          "finance",
+          "security",
+          "legal"
+        ],
+        "high_risk": true
+      },
+      "regulated_data": true
+    },
+    {
+      "vendor_id": "termination",
+      "request_id": "VT-termination",
+      "name": "termination",
+      "legal_name": "termination, Inc.",
+      "website": "https://example.com/termination",
+      "monthly_spend": 100,
+      "paid_seats": 10,
+      "active_seats": 0,
+      "active_users": 0,
+      "last_active_date": "2026-10-02",
+      "low_usage_since": "2026-10-02",
+      "renewal_date": "2027-06-01",
+      "auto_renew": false,
+      "business_owner": {
+        "name": "Pat Example [SYNTHESIZED]",
+        "status": "active"
+      },
+      "expected": {
+        "recommendation": "offboard_high_risk",
+        "flags": [
+          "dormant"
+        ],
+        "route": [
+          "business_owner",
+          "finance",
+          "security",
+          "legal"
+        ],
+        "high_risk": true
+      },
+      "termination_clause": true
+    },
+    {
+      "vendor_id": "active-api",
+      "request_id": "VT-active-api",
+      "name": "active-api",
+      "legal_name": "active-api, Inc.",
+      "website": "https://example.com/active-api",
+      "monthly_spend": 100,
+      "paid_seats": 10,
+      "active_seats": 10,
+      "active_users": 10,
+      "last_active_date": "2026-11-28",
+      "low_usage_since": "2026-11-28",
+      "renewal_date": "2027-06-01",
+      "auto_renew": false,
+      "business_owner": {
+        "name": "Pat Example [SYNTHESIZED]",
+        "status": "active"
+      },
+      "expected": {
+        "recommendation": "keep",
+        "flags": [],
+        "route": [],
+        "high_risk": true
+      },
+      "api_calls_90d": 4
+    },
+    {
+      "vendor_id": "active-sso",
+      "request_id": "VT-active-sso",
+      "name": "active-sso",
+      "legal_name": "active-sso, Inc.",
+      "website": "https://example.com/active-sso",
+      "monthly_spend": 100,
+      "paid_seats": 10,
+      "active_seats": 10,
+      "active_users": 10,
+      "last_active_date": "2026-11-28",
+      "low_usage_since": "2026-11-28",
+      "renewal_date": "2027-06-01",
+      "auto_renew": false,
+      "business_owner": {
+        "name": "Pat Example [SYNTHESIZED]",
+        "status": "active"
+      },
+      "expected": {
+        "recommendation": "keep",
+        "flags": [],
+        "route": [],
+        "high_risk": true
+      },
+      "integrations": [
+        {
+          "kind": "sso",
+          "name": "Example SSO",
+          "active": true
+        }
+      ]
+    },
+    {
+      "vendor_id": "inactive-sso",
+      "request_id": "VT-inactive-sso",
+      "name": "inactive-sso",
+      "legal_name": "inactive-sso, Inc.",
+      "website": "https://example.com/inactive-sso",
+      "monthly_spend": 100,
+      "paid_seats": 10,
+      "active_seats": 10,
+      "active_users": 10,
+      "last_active_date": "2026-11-28",
+      "low_usage_since": "2026-11-28",
+      "renewal_date": "2027-06-01",
+      "auto_renew": false,
+      "business_owner": {
+        "name": "Pat Example [SYNTHESIZED]",
+        "status": "active"
+      },
+      "expected": {
+        "recommendation": "keep",
+        "flags": [],
+        "route": [],
+        "high_risk": false
+      },
+      "integrations": [
+        {
+          "kind": "sso",
+          "name": "Example SSO",
+          "active": false
+        }
+      ]
+    },
+    {
+      "vendor_id": "unbilled-idle",
+      "request_id": "VT-unbilled-idle",
+      "name": "unbilled-idle",
+      "legal_name": "unbilled-idle, Inc.",
+      "website": "https://example.com/unbilled-idle",
+      "monthly_spend": 0,
+      "paid_seats": 10,
+      "active_seats": 0,
+      "active_users": 0,
+      "last_active_date": "2026-06-01",
+      "low_usage_since": "2026-06-01",
+      "renewal_date": "2027-06-01",
+      "auto_renew": false,
+      "business_owner": {
+        "name": "Pat Example [SYNTHESIZED]",
+        "status": "active"
+      },
+      "expected": {
+        "recommendation": "keep",
+        "flags": [],
+        "route": [],
+        "high_risk": false
+      },
+      "billed": false
+    },
+    {
+      "vendor_id": "unbilled-duplicate",
+      "request_id": "VT-unbilled-duplicate",
+      "name": "unbilled-duplicate",
+      "legal_name": "unbilled-duplicate, Inc.",
+      "website": "https://example.com/unbilled-duplicate",
+      "monthly_spend": 0,
+      "paid_seats": 10,
+      "active_seats": 10,
+      "active_users": 10,
+      "last_active_date": "2026-11-28",
+      "low_usage_since": "2026-11-28",
+      "renewal_date": "2027-06-01",
+      "auto_renew": false,
+      "business_owner": {
+        "name": "Pat Example [SYNTHESIZED]",
+        "status": "active"
+      },
+      "expected": {
+        "recommendation": "offboard_standard",
+        "flags": [
+          "duplicate"
+        ],
+        "route": [
+          "business_owner",
+          "finance"
+        ],
+        "high_risk": false,
+        "recoverable_annual": 0
+      },
+      "billed": false,
+      "approved_primary": "Asana"
+    },
+    {
+      "vendor_id": "service-account",
+      "request_id": "VT-service-account",
+      "name": "service-account",
+      "legal_name": "service-account, Inc.",
+      "website": "https://example.com/service-account",
+      "monthly_spend": 100,
+      "paid_seats": 10,
+      "active_seats": 10,
+      "active_users": 10,
+      "last_active_date": "2026-11-28",
+      "low_usage_since": "2026-11-28",
+      "renewal_date": "2027-06-01",
+      "auto_renew": false,
+      "business_owner": {
+        "name": "Pat Example [SYNTHESIZED]",
+        "status": "active"
+      },
+      "expected": {
+        "recommendation": "offboard_standard",
+        "flags": [
+          "duplicate"
+        ],
+        "route": [
+          "business_owner",
+          "finance"
+        ],
+        "high_risk": false
+      },
+      "approved_primary": "Asana",
+      "integrations": [
+        {
+          "kind": "service_account",
+          "name": "Example sync",
+          "active": true
+        }
+      ]
+    }
+  ]
+}

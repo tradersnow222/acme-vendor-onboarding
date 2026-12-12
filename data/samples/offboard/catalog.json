@@ -1,0 +1,77 @@
+{
+  "question": "Is this genuine disuse, or a seasonal, compliance, or archive exemption?",
+  "vendors": {
+    "lumen-notes": {
+      "recommendation": "offboard_standard",
+      "flags": ["dormant", "severely_underused"],
+      "route": ["business_owner", "finance"],
+      "high_risk": false,
+      "annual_spend": 4800,
+      "recoverable_annual": 4800,
+      "days_since_use": 122,
+      "seat_utilization_percent": 0,
+      "notice_deadline": "2027-05-02",
+      "owner": "Priya Raman [SYNTHESIZED]"
+    },
+    "harbor-desk": {
+      "recommendation": "offboard_high_risk",
+      "flags": ["dormant", "severely_underused", "renewal_notice_risk"],
+      "route": ["business_owner", "finance", "security", "legal"],
+      "high_risk": true,
+      "annual_spend": 30000,
+      "recoverable_annual": 30000,
+      "days_since_use": 108,
+      "seat_utilization_percent": 0,
+      "notice_deadline": "2026-11-20",
+      "owner": "Jonah Hale [SYNTHESIZED]"
+    },
+    "pixel-board": {
+      "recommendation": "rightsize",
+      "flags": ["severely_underused"],
+      "route": [],
+      "high_risk": false,
+      "annual_spend": 10800,
+      "recoverable_annual": 9720,
+      "days_since_use": 11,
+      "seat_utilization_percent": 10,
+      "notice_deadline": "2027-01-30",
+      "owner": "Marcus Bell [SYNTHESIZED]"
+    },
+    "north-archive": {
+      "recommendation": "offboard_standard",
+      "flags": ["dormant", "severely_underused"],
+      "route": ["business_owner", "finance"],
+      "high_risk": false,
+      "annual_spend": 2400,
+      "recoverable_annual": 2400,
+      "days_since_use": 183,
+      "seat_utilization_percent": 0,
+      "notice_deadline": "2027-03-02",
+      "owner": "Amina Yusuf [SYNTHESIZED]"
+    },
+    "orphan-ledger": {
+      "recommendation": "offboard_standard",
+      "flags": ["orphaned"],
+      "route": ["business_owner", "finance"],
+      "high_risk": false,
+      "annual_spend": 1200,
+      "recoverable_annual": 1200,
+      "days_since_use": 1,
+      "seat_utilization_percent": 100,
+      "notice_deadline": "2027-07-02",
+      "owner_from": "manager"
+    },
+    "echo-tasks": {
+      "recommendation": "offboard_standard",
+      "flags": ["duplicate"],
+      "route": ["business_owner", "finance"],
+      "high_risk": false,
+      "annual_spend": 600,
+      "recoverable_annual": 600,
+      "days_since_use": 3,
+      "seat_utilization_percent": 20,
+      "notice_deadline": "2027-01-02",
+      "owner": "Priya Raman [SYNTHESIZED]"
+    }
+  }
+}

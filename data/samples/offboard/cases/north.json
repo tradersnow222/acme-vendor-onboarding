@@ -1,0 +1,20 @@
+{
+  "vendor_id": "north-archive",
+  "request_id": "VO-0004",
+  "path": "exempt",
+  "opened_at": "2026-12-01T08:00:00-08:00",
+  "ask_at": "2026-12-01T09:00:00-08:00",
+  "checkin": {
+    "at": "2026-12-01T10:00:00-08:00",
+    "decision": "exempt",
+    "kind": "seasonal",
+    "quote": "Seasonal archive. Keep it through the filing season."
+  },
+  "close_at": "2026-12-01T11:00:00-08:00",
+  "expected": {
+    "final_line": "VO-0004: exempted",
+    "close_refused": "cannot close: recommendation is keep",
+    "decision": "exempted",
+    "digest_contains": "0 open, 0 offboarded, 1 exempted"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "grace_days": 14,
+  "stale_after_hours": 20,
+  "max_followup_rounds": 2,
+  "dormant_days": 60,
+  "underused_seat_percent": 15,
+  "underused_days": 90,
+  "renewal_notice_days": 45,
+  "standard_route": ["business_owner", "finance"],
+  "high_risk_route": ["business_owner", "finance", "security", "legal"],
+  "question": "Is this genuine disuse, or a seasonal, compliance, or archive exemption?",
+  "exception": "check-in still unanswered after 2 rounds",
+  "pack_missing": "C6 has no row",
+  "pack_needs_200": "without an HTTP 200 in the fetch log"
+}

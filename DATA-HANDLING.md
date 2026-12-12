@@ -44,7 +44,10 @@ The forking company is responsible for its own storage: where these folders sit,
 | Company name, approvers, approver_emails, stale-after hours, data-sensitivity rule, tiering policy, sanctions lists | `config/company.json` | Yes. The shipped file is demo data for Acme. The tiering policy and the screening lists are not fetched from the network. |
 | Example company config for a fork | `examples/company.sample.json` | Yes. Fictional company, synthesized people. Copy it over `config/company.json`. |
 | Sample requests and sample packs | `data/samples/` | Yes. Public vendor facts, or synthesized people and messages. |
+| Unused-vendor thresholds and routes | `config/offboarding.json` | Yes. Role names only. Approver people stay in the company config. |
+| Unused-vendor samples | `data/samples/offboard/` | Yes. Synthesized spend, usage, and people. |
 | Ticket (intake, route, decisions) | `tickets/<id>.json` | No |
+| Unused-vendor ticket | `offboards/<id>.json` | No |
 | Research pack and fetch log | `packs/<id>/` | No |
 | Audit log | `runs/<id>/audit.csv` | No |
 | Other run files | `runs/` | No |

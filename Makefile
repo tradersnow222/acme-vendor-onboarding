@@ -23,6 +23,8 @@ help:
 	@echo "      - Record access granted, security evidence dates, and the contract term"
 	@echo "  python3 -m scripts.offboard --ticket <id> --open --reason <normal|adverse> --by <name>"
 	@echo "      - Open an exit case; then --done <n> --proof <text>, --sign --quote <words>, and --close"
+	@echo "  python3 -m scripts.usage_audit - Rank dormant and underused paid vendors by recoverable savings"
+	@echo "  python3 -m scripts.offboard_run <lumen|harbor|pixel|north> - Replay one unused-vendor sample"
 	@echo "  python3 -m scripts.review --ticket <id> --check [--subprocessor <name>] [--incident <text>]"
 	@echo "      - Open a review when one is due or a trigger fires; then --decide <continue|continue_with_conditions|exit> --by <owner> --quote <words>"
 	@echo "  python3 -m scripts.register - List approved vendors: tier, owner, next review, renewal"
