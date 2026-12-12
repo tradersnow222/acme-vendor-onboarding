@@ -31,6 +31,8 @@ packs/*
 !packs/.gitkeep
 tickets/*
 !tickets/.gitkeep
+offboards/*
+!offboards/.gitkeep
 
 # Logs
 *.log

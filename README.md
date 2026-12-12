@@ -284,11 +284,34 @@ Tickets land in `tickets/`, packs in `packs/`, and the audit log at `runs/<id>/a
 
 </details>
 
+<details><summary>Retire an unused vendor</summary>
+
+This path is separate from the exit checklist above. That checklist revokes access on a vendor that was already approved. This one starts from spend and usage.
+
+The bot asks and plays the script's answer back. Scripts decide the recommendation, the route, the grace window, and whether a close is allowed. People approve in their own words. Approver names come from `config/company.json`. The business owner name comes from the usage record when that owner is still active, and from the company `manager` when the owner has departed or was never assigned.
+
+Thresholds and routes are in `config/offboarding.json`. In the demo, dormant means zero active users for 60 days while the vendor is billed. Severely underused means under 15 percent of paid seats for 90 days. A renewal notice risk is an auto-renewal within 45 days with low usage. A disuse check-in starts a 14-day grace window. Silence only nudges.
+
+1. `python3 -m scripts.usage_audit` ranks dormant and underused paid vendors. Annual spend is monthly spend times 12 and is labeled `[ASSUMPTION]`.
+2. `python3 -m scripts.offboard_route --vendor lumen-notes` prints the flags and the route. Add `--play` to show the same text without writing a ticket.
+3. `python3 -m scripts.offboard_ticket --vendor lumen-notes` opens the ticket. `python3 -m scripts.owner_checkin --ticket VO-0001 --ask` asks the owner. `scripts.offboard_followup` prints the next question. After two rounds with no decision, it stops asking.
+4. A disuse answer starts the grace window. A seasonal, compliance, or archive exemption closes as `exempted` and does not cancel the vendor. Rightsizing does not open a cancellation.
+5. `python3 -m scripts.launch_offboard_research --ticket VO-0001` is a dry run unless you pass `--live`. `scripts.fetch_offboard_pack --reply-file reply.md` stores the pack. `scripts.check_offboard_pack` must pass before anyone is asked to approve. A fact that is only behind a login or an NDA stays `not found`.
+6. `scripts.offboard_approve --request` asks the route. Standard is the business owner and finance. High risk (customer or regulated data, an active SSO, SCIM, OAuth, or API integration, or a termination clause) adds security and legal. Each approval stores a hash of the packet. A change to the check-in or the pack clears those approvals. Silence is not a yes.
+7. `scripts.offboard_teardown --close` waits until every applicable step has proof: data exported (and a deletion certificate when the vendor holds customer or regulated data), access revoked, a cancellation notice with a confirmation id and an end date, billing stopped, and registry savings that match the recoverable annual figure.
+8. `scripts.offboard_status` and `scripts.offboard_digest` show the decision and the savings.
+
+`python3 -m scripts.offboard_run lumen` replays the dormant sample through those commands. `harbor` is the high-risk sample, `pixel` is rightsizing, and `north` is the seasonal exemption. The samples are synthesized and live in `data/samples/offboard/`. Commands and the rules the scripts enforce are in [docs/offboarding.md](docs/offboarding.md).
+
+For an Enterprise Vendor Onboarding bot, call these scripts and show their text. Ask the check-in question the script prints, play the route back before opening a ticket, and pass a person's exact words to `owner_checkin` and `offboard_approve`. Do not classify a vendor, pick an approver, mark a teardown proof, or close a ticket.
+
+</details>
+
 <details><summary>What is not built yet</summary>
 
 Later, and not in this version: choosing a cheaper or stronger research model by tier (today `--model` is set per run), extra intake questions that depend on the tier (today every request gets the same 11), a hash-chained audit file, a business-day calendar, a live sanctions pull, reading scope out of the research pack, a fourth tier, a formal waiver, near-threshold sampling, and SIG/CAIQ tracking.
 
-Also not built: a connector to Jira or ServiceNow, a way to reassign the business owner, and a ticket created from anything other than a sample file in `data/samples/`.
+Also not built: a connector to Jira or ServiceNow, a way to reassign the business owner on an onboarding ticket, and an onboarding ticket created from anything other than a sample file in `data/samples/`. Unused-vendor tickets are opened from a usage file instead, as described above.
 
 </details>
 
