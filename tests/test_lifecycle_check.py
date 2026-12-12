@@ -7,6 +7,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 WANT = [
+    "PASS need a vendor: buy: NV-0001 Figma: buy; decided by Marcus Bell [SYNTHESIZED]",
+    "PASS need a vendor: skip: NV-0002 Otter.ai: skip; decided by Tom Weller [SYNTHESIZED]",
     "PASS real approve: VR-0002 closed approved; manager Aisha Karim [SYNTHESIZED] approved",
     "PASS real approve with conditions: VR-0001 closed approved_with_conditions; "
     "manager Daniel Okafor [SYNTHESIZED] approved; security Lena Hoffmann [SYNTHESIZED] approved_with_conditions",
@@ -14,7 +16,7 @@ WANT = [
     "security Lena Hoffmann [SYNTHESIZED] rejected",
     "PASS vendor record: VR-0001 5 access, 2 evidence, contract, 9 sub-processors; "
     "VR-0002 1 access, 0 evidence, contract, 0 sub-processors",
-    "PASS review continue: VR-0002 1 trigger(s); review decision continue by Marcus Bell [SYNTHESIZED]; "
+    "PASS review continue: VR-0002 1 trigger(s); need check figma; review decision continue by Marcus Bell [SYNTHESIZED]; "
     "next review 2028-10-12",
     "PASS review continue with conditions: VR-0001 3 trigger(s); review decision continue_with_conditions by "
     "Priya Raman [SYNTHESIZED]; next review 2028-01-04",
@@ -30,7 +32,7 @@ WANT = [
     "PASS access after exit: VR-0001 new access refused once the exit is closed",
     "PASS register: Acme vendor register: VR-0002 listed; exited VR-0001 and rejected VR-0004 left out",
     "PASS audit columns: lifecycle rows record what was seen, who else could act, label SYNTHESIZED",
-    "lifecycle check: 17 of 17 PASS",
+    "lifecycle check: 19 of 19 PASS",
 ]
 
 
@@ -45,11 +47,11 @@ class LifecycleCheckTest(unittest.TestCase):
 
     def test_eval_passes_on_the_sample_company(self):
         env = os.environ.copy()
-        env["VENDOR_ONBOARDING_CONFIG"] = str(REPO_ROOT / "examples" / "company.sample.json")
+        env["VENDOR_MANAGEMENT_CONFIG"] = str(REPO_ROOT / "examples" / "company.sample.json")
         result = subprocess.run([sys.executable, "-m", "scripts.lifecycle_check"],
                                 cwd=REPO_ROOT, capture_output=True, text=True, env=env)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertTrue(result.stdout.splitlines()[-1].endswith("17 of 17 PASS"))
+        self.assertTrue(result.stdout.splitlines()[-1].endswith("19 of 19 PASS"))
         self.assertIn("Northwind Goods vendor register", result.stdout)
         self.assertNotIn("Acme vendor register", result.stdout)
 

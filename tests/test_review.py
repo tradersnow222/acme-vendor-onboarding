@@ -6,7 +6,7 @@ from datetime import date
 from pathlib import Path
 
 from scripts.approvals import load_config
-from scripts.review import add_months, next_review, triggers
+from scripts.review import ASK_NEED, add_months, next_review, triggers
 from scripts.samples import load_sample
 from scripts.status import audit_path, read_audit
 from scripts.ticket import create_ticket, read_ticket, ticket_path
@@ -61,7 +61,7 @@ class ReviewTest(unittest.TestCase):
     def test_triggers_then_continue_with_conditions(self):
         opened = self.check(self.first)
         self.assertEqual(opened.stdout.splitlines(),
-                         ["VR-0001: review opened"] + [f"- {r}" for r in self.first["expected_reasons"]])
+                         ["VR-0001: review opened"] + [f"- {r}" for r in self.first["expected_reasons"]] + [ASK_NEED])
         decided = self.decide(self.first)
         self.assertEqual(decided.stdout, "VR-0001: review decision continue_with_conditions by "
                                          f"Priya Raman [SYNTHESIZED]; next review {self.first['expected_next_review']}\n")
@@ -78,7 +78,7 @@ class ReviewTest(unittest.TestCase):
         self.check(self.first)
         self.decide(self.first)
         self.assertEqual(self.check(self.second).stdout.splitlines()[1:],
-                         [f"- {r}" for r in self.second["expected_reasons"]])
+                         [f"- {r}" for r in self.second["expected_reasons"]] + [ASK_NEED])
         decided = self.decide(self.second)
         self.assertEqual(decided.stdout, "VR-0001: review decision exit by Priya Raman [SYNTHESIZED]; "
                                          "exit case opened (adverse, 11 checklist items)\n")

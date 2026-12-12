@@ -80,7 +80,7 @@ class NotifyResearchDoneTest(unittest.TestCase):
 
     def test_no_env_does_nothing(self):
         env = {k: v for k, v in os.environ.items() 
-               if k not in ["ACME_WEBHOOK_URL", "ACME_WEBHOOK_SECRET"]}
+               if not k.startswith(("ACME_WEBHOOK_", "VENDOR_MANAGEMENT_WEBHOOK_"))}
         
         result = self.run_script(
             '{"status": "completed"}',
@@ -89,7 +89,7 @@ class NotifyResearchDoneTest(unittest.TestCase):
         
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "")
-        self.assertIn("missing ACME_WEBHOOK_URL or ACME_WEBHOOK_SECRET", result.stderr)
+        self.assertIn("missing VENDOR_MANAGEMENT_WEBHOOK_URL or VENDOR_MANAGEMENT_WEBHOOK_SECRET", result.stderr)
 
     def test_exact_hooks_json_command_with_no_env(self):
         result = subprocess.run(
@@ -99,12 +99,12 @@ class NotifyResearchDoneTest(unittest.TestCase):
             text=True,
             cwd=REPO_ROOT,
             env={k: v for k, v in os.environ.items() 
-                 if k not in ["ACME_WEBHOOK_URL", "ACME_WEBHOOK_SECRET"]},
+                 if not k.startswith(("ACME_WEBHOOK_", "VENDOR_MANAGEMENT_WEBHOOK_"))},
         )
         
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "")
-        self.assertIn("missing ACME_WEBHOOK_URL or ACME_WEBHOOK_SECRET", result.stderr)
+        self.assertIn("missing VENDOR_MANAGEMENT_WEBHOOK_URL or VENDOR_MANAGEMENT_WEBHOOK_SECRET", result.stderr)
 
     def test_missing_ticket_id_does_nothing(self):
         with MockServerContext() as mock:

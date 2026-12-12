@@ -17,9 +17,9 @@ REQUEST_AT = "2026-10-09T14:00:00-07:00"
 
 def command_env(config_path):
     env = {key: value for key, value in os.environ.items() if key != "CURSOR_API_KEY"}
-    env.pop("VENDOR_ONBOARDING_CONFIG", None)
+    env.pop("VENDOR_MANAGEMENT_CONFIG", None)
     if config_path:
-        env["VENDOR_ONBOARDING_CONFIG"] = str(config_path)
+        env["VENDOR_MANAGEMENT_CONFIG"] = str(config_path)
     return env
 
 
@@ -34,7 +34,7 @@ class PilotDocsTest(unittest.TestCase):
     def test_readme_links_the_pilot_and_the_config_env(self):
         readme = (REPO / "README.md").read_text()
         self.assertIn("[PILOT.md](PILOT.md)", readme)
-        self.assertIn("VENDOR_ONBOARDING_CONFIG", readme)
+        self.assertIn("VENDOR_MANAGEMENT_CONFIG", readme)
         self.assertTrue(readme.rstrip().endswith("Built by Matt Snow on Grok Bot."))
 
     def test_pilot_and_data_handling_state_the_limits(self):
@@ -49,7 +49,7 @@ class PilotDocsTest(unittest.TestCase):
             ]:
                 self.assertIn(phrase, text)
         self.assertIn("cp examples/company.sample.json config/company.json", pilot)
-        self.assertIn('export VENDOR_ONBOARDING_CONFIG="$PWD/examples/company.sample.json"', pilot)
+        self.assertIn('export VENDOR_MANAGEMENT_CONFIG="$PWD/examples/company.sample.json"', pilot)
         self.assertIn("python3 -m scripts.intake_check figma --today 2026-10-09", pilot)
         self.assertIn("python3 -m scripts.record_approval", pilot)
         self.assertIn(config["company_name"], pilot)

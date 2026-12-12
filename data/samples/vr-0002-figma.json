@@ -43,7 +43,8 @@
       "quote": "Design still uses it every day. Keep it.",
       "conditions": [],
       "decided_at": "2027-10-12T10:00:00-07:00",
-      "expected_next_review": "2028-10-12"
+      "expected_next_review": "2028-10-12",
+      "need_check": "figma"
     }
   ],
   "expected": {

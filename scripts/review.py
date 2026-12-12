@@ -5,12 +5,13 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from scripts.approvals import audit_data_label, load_config, require_named_person
+from scripts.need_vendor import load_need, validate as validate_need
 from scripts.offboard import REASONS, open_exit, vendor_tier
 from scripts.record_approval import has_offset
 from scripts.sensitive import SensitiveDataError
 from scripts.status import RUNS_DIR, audit_row
 from scripts.ticket import (
-    APPROVED_DECISIONS, TICKETS_DIR, business_owner, read_ticket, require_later_time, ticket_path,
+    APPROVED_DECISIONS, TICKETS_DIR, business_owner, read_ticket, require_later_time, ticket_path, vendor_name,
 )
 from scripts.tier import same_person
 from scripts.write_back import commit_ticket_and_audit, ticket_lock
@@ -25,7 +26,24 @@ EPILOG = """examples:
   python3 -m scripts.review --ticket VR-0001 --decide continue_with_conditions --by "Priya Raman [SYNTHESIZED]" \\
       --quote "Keep it. Get the new SOC 2 report by Jan 15." --condition "New SOC 2 report by 2027-01-15"
   python3 -m scripts.review --ticket VR-0001 --decide exit --reason adverse --by "Priya Raman [SYNTHESIZED]" \\
-      --quote "We exit Zendesk." --note "Vendor reported stolen OAuth tokens\""""
+      --quote "We exit Zendesk." --note "Vendor reported stolen OAuth tokens"
+  python3 -m scripts.review --ticket VR-0002 --decide continue --by "Marcus Bell [SYNTHESIZED]" \
+      --quote "Design still uses it every day. Keep it." --need-check figma
+      ask "do we even need this vendor?" again at renewal; a skip answer only allows exit"""
+ASK_NEED = "ask: do we still need this vendor? answer with --need-check on --decide (scripts.need_vendor)"
+
+
+def renewal_need(ticket, need, decision):
+    """Check a need-a-vendor answer given at a review. A skip answer only allows exit."""
+    if need is None:
+        return None
+    validate_need(need)
+    if need["vendor"].casefold() not in vendor_name(ticket).casefold():
+        raise ValueError(f"need check is for {need['vendor']}, not {vendor_name(ticket)}")
+    if need["decision"] == "skip" and decision != "exit":
+        raise ValueError("need check says skip: we do not need this vendor, so the only decision is exit")
+    return {"decision": need["decision"], "approver": need["approver"], "rationale": need["rationale"],
+            "decided_at": need["decided_at"]}
 
 
 def add_months(day, months):
@@ -112,7 +130,7 @@ def check(ticket, at, config, subprocessors=(), incident=""):
     return reasons
 
 
-def decide(ticket, decision, by, quote, conditions, reason, note, at, config):
+def decide(ticket, decision, by, quote, conditions, reason, note, at, config, need=None):
     active_vendor(ticket)
     require_named_person(by)
     review = open_review(ticket)
@@ -129,6 +147,7 @@ def decide(ticket, decision, by, quote, conditions, reason, note, at, config):
         raise ValueError("conditions go with continue_with_conditions, and only with it")
     if decision == "exit" and reason not in REASONS:
         raise ValueError("exit needs --reason normal or --reason adverse")
+    need_check = renewal_need(ticket, need, decision)
     require_later_time(ticket, at)
     label = audit_data_label(config)
     rows = []
@@ -137,7 +156,11 @@ def decide(ticket, decision, by, quote, conditions, reason, note, at, config):
     elif review["subprocessors"]:
         ticket["subprocessors"] = review["subprocessors"]
     review.update(decision=decision, by=by, quote=quote, conditions=list(conditions), decided_at=at)
+    if need_check:
+        review["need_check"] = need_check
     outcome = f'{decision}: "{quote}"' + (f"; conditions: {'; '.join(conditions)}" if conditions else "")
+    if need_check:
+        outcome += f"; need a vendor: {need_check['decision']} ({need_check['approver']})"
     saw = "; ".join(review["reasons"])
     return [audit_row("Review decision", "person", by, at, outcome, saw, "business owner", label)] + rows
 
@@ -200,6 +223,7 @@ def main(argv):
     parser.add_argument("--condition", action="append", default=[], help="a condition; repeat for each")
     parser.add_argument("--reason", choices=REASONS, help="with --decide exit: normal or adverse")
     parser.add_argument("--note", default="", help="with --decide exit: what happened")
+    parser.add_argument("--need-check", help="with --decide: a need-a-vendor sample or JSON (scripts.need_vendor)")
     parser.add_argument("--at", default=datetime.now().astimezone().isoformat(timespec="seconds"),
                         help="ISO 8601 time with a UTC offset (default: now)")
     parser.add_argument("--tickets-dir", default=TICKETS_DIR, help="folder the ticket files live in")
@@ -240,8 +264,9 @@ def main(argv):
                     "schedule, evidence, contract and sub-processors", "script", audit_data_label(config),
                 )]
             else:
+                need = load_need(args.need_check) if args.need_check else None
                 rows = decide(ticket, args.decide, args.by, args.quote, args.condition, args.reason, args.note,
-                              args.at, config)
+                              args.at, config, need)
             commit_ticket_and_audit(args.ticket, ticket, rows, args.tickets_dir, args.runs_dir)
         except (ValueError, SensitiveDataError) as error:
             print(f"{args.ticket}: not recorded: {error}")
@@ -252,6 +277,7 @@ def main(argv):
         print(f"{args.ticket}: review opened")
         for reason in reasons:
             print(f"- {reason}")
+        print(ASK_NEED)
     elif args.decide == "exit":
         case = ticket["exit"]
         print(f"{args.ticket}: review decision exit by {args.by}; exit case opened "

@@ -120,7 +120,7 @@ class UsageAuditTest(unittest.TestCase):
 
     def test_harbor_names_follow_the_company_config(self):
         env = os.environ.copy()
-        env["VENDOR_ONBOARDING_CONFIG"] = str(REPO / "examples" / "company.sample.json")
+        env["VENDOR_MANAGEMENT_CONFIG"] = str(REPO / "examples" / "company.sample.json")
         result = run("offboard_route", "--usage", str(USAGE), "--vendor", "harbor-desk", env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("security: Evan Cho [SYNTHESIZED], Security Lead", result.stdout)

@@ -60,7 +60,7 @@ class AuditLabelTest(unittest.TestCase):
                           final_decision=sample["expected"]["status"]["decision"])
             write_ticket(ticket, "VR-0001", tickets)
             env = os.environ.copy()
-            env["VENDOR_ONBOARDING_CONFIG"] = str(config)
+            env["VENDOR_MANAGEMENT_CONFIG"] = str(config)
             result = subprocess.run(
                 [sys.executable, "-m", "scripts.vendor_record", "--ticket", "VR-0001",
                  "--tickets-dir", str(tickets), "--runs-dir", str(runs),

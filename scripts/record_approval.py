@@ -2,7 +2,7 @@ import argparse
 import sys
 from datetime import datetime
 
-from scripts.approvals import content_hash, load_config, overall_decision, record_decision
+from scripts.approvals import content_hash, exact_words, load_config, overall_decision, record_decision
 from scripts.sensitive import SensitiveDataError
 from scripts.status import RUNS_DIR
 from scripts.ticket import TICKETS_DIR, read_ticket, require_later_time, ticket_path
@@ -67,8 +67,7 @@ def main(argv):
             print(f"{args.ticket}: not recorded: low-tier approver cannot be the requester")
             return 1
         try:
-            if not args.quote.strip():
-                raise ValueError("the approver's exact words are required")
+            exact_words(args.quote, f"the approver's exact words are required, not a placeholder: {args.quote!r}")
             updated = record_decision(ticket["approvers"], args.role, args.name, args.decision, args.at, args.condition)
             if args.role in ticket.get("approvers", {}):
                 routed = ticket["approvers"][args.role].get("name") or (load_config().get("approvers") or {}).get(args.role)

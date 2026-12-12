@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 from scripts.approvals import audit_data_label, load_config
+from scripts.review import ASK_NEED
 from scripts.samples import load_sample
 from scripts.status import read_audit
 from scripts.tier import same_person
@@ -50,6 +51,12 @@ class Lifecycle:
             return case["signer"]
         return approver.split(",")[0].strip()
 
+    def need(self, name, want):
+        lines = self.sh("scripts.need_vendor", name, "--log", "--runs-dir", f"{self.base}/runs")
+        expect(lines[0].endswith(f": {want}"), f"need check printed {lines[0]!r}, expected {want}")
+        expect(len(lines) == 6 and lines[4].startswith("decided by "), f"need check summary differs: {lines}")
+        return f"{lines[0]}; {lines[4].split(':', 1)[0]}"
+
     def onboard(self, name):
         sample = load_sample(name)
         request_id, status = sample["request_id"], sample["expected"]["status"]
@@ -87,17 +94,19 @@ class Lifecycle:
         args += [arg for value in review["subprocessors"] for arg in ("--subprocessor", value)]
         args += ["--incident", review["incident"]] if review["incident"] else []
         opened = self.script("review", request_id, *args)
-        want = [f"{request_id}: review opened"] + [f"- {reason}" for reason in review["expected_reasons"]]
+        want = [f"{request_id}: review opened"] + [f"- {reason}" for reason in review["expected_reasons"]] + [ASK_NEED]
         expect(opened == want, f"review check printed {opened}, expected {want}")
         args = ["--decide", review["decision"], "--by", review["by"], "--quote", review["quote"],
                 "--at", review["decided_at"]]
         args += [arg for c in review["conditions"] for arg in ("--condition", c)]
+        args += ["--need-check", review["need_check"]] if review.get("need_check") else []
         if review["decision"] == "exit":
             args += ["--reason", review["reason"], "--note", review["incident"]]
         decided = self.script("review", request_id, *args)[0]
         if review["decision"] != "exit":
             expect(decided.endswith(f"next review {review['expected_next_review']}"), decided)
-        return f"{request_id} {len(review['expected_reasons'])} trigger(s); " + decided.split(": ", 1)[1]
+        need = "; need check " + review["need_check"] if review.get("need_check") else ""
+        return f"{request_id} {len(review['expected_reasons'])} trigger(s){need}; " + decided.split(": ", 1)[1]
 
     def exit_only_owner(self):
         sample = load_sample("zendesk")
@@ -224,6 +233,8 @@ class Lifecycle:
 
 def checks(life):
     return [
+        ("need a vendor: buy", lambda: life.need("figma", "buy")),
+        ("need a vendor: skip", lambda: life.need("otter", "skip")),
         ("real approve", lambda: life.onboard("figma")),
         ("real approve with conditions", lambda: life.onboard("zendesk")),
         ("real reject", lambda: life.onboard("otter")),

@@ -52,7 +52,7 @@ class OffboardRunTest(unittest.TestCase):
 
     def test_harbor_under_the_sample_company_config(self):
         env = os.environ.copy()
-        env["VENDOR_ONBOARDING_CONFIG"] = str(REPO / "examples" / "company.sample.json")
+        env["VENDOR_MANAGEMENT_CONFIG"] = str(REPO / "examples" / "company.sample.json")
         result = self.assert_sample("harbor", env)
         self.assertIn("Evan Cho [SYNTHESIZED], Security Lead", result.stdout)
         self.assertNotIn("Lena Hoffmann", result.stdout)

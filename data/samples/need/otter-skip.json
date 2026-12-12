@@ -1,0 +1,28 @@
+{
+  "request_id": "NV-0002",
+  "vendor": "Otter.ai",
+  "stage": "pre_onboarding",
+  "need": "Sales enablement wants call notes and follow-up summaries after customer calls.",
+  "alternatives": {
+    "existing_tool": {
+      "option": "Video meeting tool transcription we already pay for",
+      "verdict": "covers",
+      "why": "Transcripts are already on for every call and stay inside our current contract."
+    },
+    "internal_build": {
+      "option": "Build a call note pipeline",
+      "verdict": "no",
+      "why": "Not worth building when transcripts already exist today."
+    },
+    "ai_agent": {
+      "option": "Grok Bot",
+      "verdict": "covers",
+      "why": "Turns the existing transcript into a summary and follow-up list in chat."
+    }
+  },
+  "decision": "skip",
+  "approver": "Tom Weller [SYNTHESIZED]",
+  "rationale": "The meeting tool already records transcripts and Grok Bot writes the summary, so we do not need a new vendor.",
+  "decided_at": "2026-10-08T16:30:00-07:00",
+  "data_label": "SYNTHESIZED"
+}
