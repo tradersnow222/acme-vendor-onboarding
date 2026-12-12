@@ -1,0 +1,33 @@
+name: tests
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          # README, PILOT.md, and INTERVIEW.md require Python 3.9 or newer.
+          # There is no pyproject.toml or .python-version. ubuntu-latest is
+          # Ubuntu 26.04, and actions/setup-python has no 3.9 build for it.
+          # 3.10 is the oldest release that image can install.
+          # The suite is the standard library only (no requirements file), so
+          # skip pip install and the pip cache (nothing to key it on).
+
+      - name: Run tests
+        run: make test
