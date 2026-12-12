@@ -1,8 +1,8 @@
-# Acme Vendor Onboarding Automation
+# Enterprise Vendor Management Automation
 
 This is the original demo writeup. Acme is a demo company with synthesized people. A forking company should start with [README.md](README.md).
 
-Governed workflow for vendor onboarding: intake → research pack → approval routing. Built with Grok Bot and Grok Build (Cursor), using public and synthesized data only.
+Enterprise Vendor Management is a governed vendor lifecycle in four stages: 1. do we even need a vendor? 2. onboard, 3. monitor usage and re-evaluate, 4. offboard or replace with Grok Bot. Built with Grok Bot and Grok Build (Cursor), using public and synthesized data only.
 
 ---
 
@@ -16,7 +16,8 @@ Governed workflow for vendor onboarding: intake → research pack → approval r
 
 ```mermaid
 flowchart LR
-    A[Requester] --> B[Intake and research<br/>SCRIPT and MODEL]
+    N[Need a vendor?<br/>PERSON then SCRIPT] --> A[Requester]
+    A --> B[Intake and research<br/>SCRIPT and MODEL]
     B --> C[Approvers<br/>PERSON]
     C --> D[Recorded decision<br/>SCRIPT]
     D --> E[Record access<br/>PERSON]
@@ -68,7 +69,7 @@ SCRIPT = code decides, MODEL = AI, PERSON = human decides
 
 ```mermaid
 flowchart TD
-    A[Requester] -->|message| B[Grok Bot<br/>Acme Vendors]
+    A[Requester] -->|message| B[Grok Bot<br/>Enterprise Vendor Management]
     B -->|validate fields| C[scripts/intake_check.py<br/>SCRIPT]
     C -->|complete| D[scripts/ticket.py<br/>SCRIPT]
     D -->|launch research| E[scripts/launch_research.py<br/>SCRIPT]
@@ -172,7 +173,7 @@ The bot **CANNOT**:
 - Approve a vendor (only named people approve)
 - Guess or invent missing intake fields
 - Fill in approver name or decision on someone's behalf
-- Send email outside the bot interface
+- Send email on its own. The only email is the optional approval notice from `scripts/approval_notice.py`, off until the `APPROVAL_SMTP_*` settings are set
 - Touch private data or vendor portals
 - Run live research (research is a dry run unless --live)
 
@@ -180,7 +181,7 @@ The bot **CANNOT**:
 
 <details><summary>Guardrails</summary>
 
-- **Impossible:** Bot has no email, no private data access. Approvals stored with hash; changes invalidate.
+- **Impossible:** Bot has no private data access. Email is opt-in (approval notices only, off by default) and an email reply never counts as an approval. Approvals stored with hash; changes invalidate.
 - **Check:** Scripts validate 5 fields, check pack (R1/R3/R4/R10 + source URLs), gate routing, cross-check intake vs R3.
 - **Rule:** `.cursor/rules/` define policy (5 fields, R1-R11, manager always + Security when customer data, public sources only).
 - **Person:** Requester confirms before research. Manager + Security approve in their own words. Ops reviews digest.
@@ -190,7 +191,7 @@ The bot **CANNOT**:
 <details><summary>Four-layer detail</summary>
 
 **1. Impossible (technical blocks)**
-- Bot has no email integration (cannot send external email)
+- Email is opt-in: `scripts/approval_notice.py` sends an approval notice (vendor, decision needed, review link) only when the `APPROVAL_SMTP_*` settings are set. It never carries bank, tax, password or contract data, and approvals are never taken from an email reply
 - Bot has no write access to private data sources
 - Approval decisions stored with hash of intake + pack; changes invalidate approval
 
@@ -277,7 +278,7 @@ Approval sits in the middle. Someone still has to record what the vendor can rea
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| **Grok Bot intake** | Live | Acme Vendors bot; `make run` replays sample messages |
+| **Grok Bot intake** | Live | Enterprise Vendor Management bot; `make run` replays sample messages |
 | **Field validation** | Live | `scripts/intake_check.py`, runs locally |
 | **Follow-up picker** | Live | `scripts/followup.py`, runs locally |
 | **Research pack template** | Live | `templates/research_pack.json` (R1-R11) |
@@ -307,7 +308,7 @@ Approval sits in the middle. Someone still has to record what the vendor can rea
 <details><summary>Folder Layout</summary>
 
 ```
-acme-vendor-onboarding/
+enterprise-vendor-management/
 ├── scripts/                    # Python scripts (intake, routing, approvals, audit, status, Cursor API)
 ├── tests/                      # Unit tests (make test)
 ├── data/samples/               # Sample vendor requests (synthesized)
@@ -355,9 +356,18 @@ Output: `✓ Project structure ready`
 make test
 ```
 
-Without make: `python3 -m unittest discover -s tests -v`. Last line should be `OK`.
+Without make: `python3 -m unittest discover -s tests -t . -v`. Last line should be `OK`. `make test-fork` runs the same suite with `VENDOR_MANAGEMENT_CONFIG=examples/company.sample.json`.
 
-### 3. Trace one sample
+### 3. Stage 1: do we even need a vendor?
+
+```bash
+make need SAMPLE=figma   # buy
+make need SAMPLE=otter   # skip: a meeting tool plus Grok Bot cover it
+```
+
+A renewal review asks the same question: pass `--need-check <sample or JSON>` with `scripts.review --decide`. A `skip` answer only allows `exit`.
+
+### 3b. Trace one sample
 
 ```bash
 make run SAMPLE=zendesk
@@ -441,9 +451,11 @@ When research agent stops, webhook notifies vendor bot immediately instead of wa
 
 Set these environment variables as Cursor cloud agent secrets:
 
-- `ACME_WEBHOOK_URL`: Webhook endpoint URL
-- `ACME_WEBHOOK_SECRET`: Secret key sent in webhook header
-- `ACME_WEBHOOK_KEY_HEADER` (optional): Header name for secret (default: `X-Webhook-Key`)
+- `VENDOR_MANAGEMENT_WEBHOOK_URL`: Webhook endpoint URL
+- `VENDOR_MANAGEMENT_WEBHOOK_SECRET`: Secret key sent in webhook header
+- `VENDOR_MANAGEMENT_WEBHOOK_KEY_HEADER` (optional): Header name for secret (default: `X-Webhook-Key`)
+
+The older `ACME_WEBHOOK_URL`, `ACME_WEBHOOK_SECRET` and `ACME_WEBHOOK_KEY_HEADER` are still read when the new names are unset.
 
 Webhook POSTs JSON: `{"ticket_id": "VR-0001", "status": "completed"}`. Never sends pack contents. Hook always exits successfully, never fails agent run. If URL or secret not set, hook does nothing. 5-minute polling remains as fallback.
 
@@ -496,9 +508,8 @@ See `.cursor/rules/git-workflow.mdc` and `AGENTS.md` for full details.
 - Built: Creating a ticket checks `tickets/` for an open or approved request with the same vendor name, case-insensitive. A match prints a warning, sets `duplicate_of`, and adds an audit row. Creation is not blocked.
 
 **Email notifications**
-- Current: All communication in bot, no email integration
-- Approvers must check bot for new requests, no external reminder
-- Next: Optional email notification when routed, but keep approvals in bot (not via email reply)
+- Built: optional Slack and email approval notice (`scripts/approval_notice.py`), off until the `APPROVAL_*` settings are set. A failed send is logged and does not change the review
+- Approvals are still recorded only from a named person's own words, never from an email reply
 
 ### Next Steps
 

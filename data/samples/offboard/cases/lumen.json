@@ -1,0 +1,92 @@
+{
+  "vendor_id": "lumen-notes",
+  "request_id": "VO-0001",
+  "path": "offboard",
+  "opened_at": "2026-12-01T08:00:00-08:00",
+  "ask_at": "2026-12-01T09:00:00-08:00",
+  "checkin": {
+    "at": "2026-12-01T10:00:00-08:00",
+    "decision": "disuse",
+    "quote": "Genuine disuse. Cancel after the grace window."
+  },
+  "fetch_at": "2026-12-15T09:00:00-08:00",
+  "request_at": "2026-12-15T10:00:00-08:00",
+  "pack": {
+    "url": "https://example.com/lumen-notes/legal",
+    "checked_date": "2026-12-01",
+    "fetched_at": "2026-12-01T00:00:00Z",
+    "http_status": "404"
+  },
+  "approvals": [
+    {
+      "role": "business_owner",
+      "at": "2026-12-15T11:00:00-08:00",
+      "decision": "approved",
+      "quote": "Approved to offboard Lumen Notes."
+    },
+    {
+      "role": "finance",
+      "at": "2026-12-15T12:00:00-08:00",
+      "decision": "approved",
+      "quote": "Stop the card and the renewal."
+    }
+  ],
+  "teardown": [
+    {
+      "id": "data",
+      "at": "2026-12-15T13:00:00-08:00",
+      "by": "business_owner",
+      "proof": "Exported notes to the archive bucket lumen-2026."
+    },
+    {
+      "id": "access",
+      "at": "2026-12-15T14:00:00-08:00",
+      "by": "business_owner",
+      "proof": "Confirmed no SSO, SCIM, OAuth, API keys, or service accounts."
+    },
+    {
+      "id": "notice",
+      "at": "2026-12-15T15:00:00-08:00",
+      "by": "business_owner",
+      "proof": "Non-renewal email sent to the vendor notice address.",
+      "confirmation_id": "CN-1001",
+      "end_date": "2027-01-01"
+    },
+    {
+      "id": "billing",
+      "at": "2026-12-15T16:00:00-08:00",
+      "by": "finance",
+      "proof": "Card spend for Lumen Notes stopped in the card tool."
+    },
+    {
+      "id": "registry",
+      "at": "2026-12-15T17:00:00-08:00",
+      "by": "finance",
+      "proof": "Marked offboarded on the vendor register.",
+      "savings": 4800
+    }
+  ],
+  "close_at": "2026-12-15T17:30:00-08:00",
+  "expected": {
+    "final_line": "VO-0001: offboarded; savings 4800",
+    "decision": "offboarded",
+    "digest_contains": "realized annual savings $[ASSUMPTION] 4800",
+    "grace_ends": "2026-12-15T10:00:00-08:00",
+    "grace_refused": "cannot request approvals: grace window ends 2026-12-15T10:00:00-08:00",
+    "pack_refused": "cannot request approvals: pack check has not passed",
+    "close_before_checkin": "cannot close: owner check-in is not a disuse confirmation",
+    "savings_refused": "registry savings 1 do not match recoverable 4800",
+    "owner": "Priya Raman [SYNTHESIZED]",
+    "reject_quote": "Do not cancel Lumen Notes.",
+    "stale_ask_at": "2026-12-01T09:00:00-08:00",
+    "stale_due": "2026-12-02T05:00:00-08:00",
+    "stale_not_due": "2026-12-02T04:00:00-08:00",
+    "stale_line": "VO-0001: check-in has waited 20.0 hours since 2026-12-01T09:00:00-08:00; nudge due; silence is not a yes",
+    "followup_reply": "not sure yet",
+    "access_task": "Confirm no SSO, SCIM, OAuth, API keys, or service accounts",
+    "missing_proof": "no proof for data",
+    "reject_close": "cannot close: approvals are rejected",
+    "waiting_close": "cannot close: approvals are waiting",
+    "hash_cancelled": "cancelled business_owner, finance"
+  }
+}

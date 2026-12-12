@@ -6,10 +6,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from scripts.lifecycle_check import Lifecycle, checks
 from scripts.samples import list_samples, load_sample
 
 REPO = Path(__file__).resolve().parent.parent
-SKILL_DIR = REPO / ".cursor" / "skills" / "verify-acme"
+SKILL_DIR = REPO / ".cursor" / "skills" / "verify-vendor-management"
 SKILL = SKILL_DIR / "SKILL.md"
 TICKETS_DIR = REPO / "tickets"
 PATH_PATTERN = re.compile(r"(?:\.cursor|scripts|data|templates|config|tests)/[\w./-]*\w/?")
@@ -22,22 +23,34 @@ def end_state(text, label):
     return re.search(rf"^- {label}: (.+)$", text, re.M).group(1)
 
 
-class VerifyAcmeSkillTest(unittest.TestCase):
+class VerifyVendorManagementSkillTest(unittest.TestCase):
     def setUp(self):
         self.text = SKILL.read_text()
 
     def test_frontmatter_and_length(self):
         frontmatter = self.text.split("---\n")[1]
-        self.assertIn("name: verify-acme\n", frontmatter)
+        self.assertIn("name: verify-vendor-management\n", frontmatter)
         self.assertRegex(frontmatter, r"description: Prove .+ end to end from the command line.+ Use after any change and before a demo\.")
         self.assertLess(len(self.text.splitlines()), 60)
 
     def test_named_paths_exist(self):
         paths = set(PATH_PATTERN.findall(self.text))
-        self.assertIn(".cursor/skills/verify-acme/features/README.md", paths)
+        self.assertIn(".cursor/skills/verify-vendor-management/features/README.md", paths)
         self.assertIn("scripts/run.py", paths)
         for path in paths:
             self.assertTrue((REPO / path).exists(), path)
+
+    def test_eval_count_matches_the_check(self):
+        count = len(checks(Lifecycle("unused")))
+        self.assertIn(f"lifecycle check: {count} of {count} PASS", self.text)
+
+    def test_doctor_loop_covers_every_stage(self):
+        loop = re.search(r"for m in (.+?); do", self.text).group(1).split()
+        for module in ["need_vendor", "review", "usage_audit", "offboard", "offboard_run", "offboard_route",
+                       "offboard_ticket", "offboard_approve", "offboard_teardown", "offboard_status"]:
+            self.assertIn(module, loop)
+        for module in loop:
+            self.assertTrue((REPO / "scripts" / f"{module}.py").is_file(), module)
 
     def test_sections(self):
         headings = re.findall(r"^## (.+)$", self.text, re.M)

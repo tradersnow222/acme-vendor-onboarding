@@ -11,6 +11,23 @@ TIMEOUT_SECONDS = 5
 LOG_FILE = Path(".hook.log")
 
 
+# New names first; the older ACME_ names are still read when the new one is unset.
+WEBHOOK_ENV = {
+    "url": ("VENDOR_MANAGEMENT_WEBHOOK_URL", "ACME_WEBHOOK_URL"),
+    "secret": ("VENDOR_MANAGEMENT_WEBHOOK_SECRET", "ACME_WEBHOOK_SECRET"),
+    "key_header": ("VENDOR_MANAGEMENT_WEBHOOK_KEY_HEADER", "ACME_WEBHOOK_KEY_HEADER"),
+}
+
+
+def webhook_setting(key, default=None, env=None):
+    env = os.environ if env is None else env
+    for name in WEBHOOK_ENV[key]:
+        value = env.get(name)
+        if value and value.strip():
+            return value
+    return default
+
+
 def log_message(message):
     timestamp = datetime.now(timezone.utc).isoformat()
     log_line = f"[{timestamp}] {message}\n"
@@ -135,14 +152,15 @@ def send_webhook(ticket_id, status, webhook_url, webhook_secret, webhook_key_hea
 
 
 def main():
-    webhook_url = os.environ.get("ACME_WEBHOOK_URL")
-    webhook_secret = os.environ.get("ACME_WEBHOOK_SECRET")
+    webhook_url = webhook_setting("url")
+    webhook_secret = webhook_setting("secret")
     
     if not webhook_url or not webhook_secret:
-        log_message("notify_research_done: missing ACME_WEBHOOK_URL or ACME_WEBHOOK_SECRET, skipping")
+        log_message("notify_research_done: missing VENDOR_MANAGEMENT_WEBHOOK_URL or "
+                    "VENDOR_MANAGEMENT_WEBHOOK_SECRET (or the older ACME_WEBHOOK_*), skipping")
         sys.exit(0)
     
-    webhook_key_header = os.environ.get("ACME_WEBHOOK_KEY_HEADER", "X-Webhook-Key")
+    webhook_key_header = webhook_setting("key_header", "X-Webhook-Key")
     
     hook_input = read_hook_input()
     status = hook_input.get("status", "completed")

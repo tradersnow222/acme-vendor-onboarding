@@ -44,6 +44,17 @@ class RecordApprovalTest(unittest.TestCase):
             argv += ["--condition", condition]
         return subprocess.run(argv, cwd=REPO_ROOT, capture_output=True, text=True)
 
+    def test_placeholder_quotes_are_refused_and_nothing_is_written(self):
+        manager = self.sample["approver_replies"][0]
+        before = (read_ticket("VR-0001", self.tickets_dir), read_audit("VR-0001", self.runs_dir))
+        for quote in (".", "...", "   ", "?!", "- -", "1"):
+            with self.subTest(quote=quote):
+                result = self.record(manager, **{"--quote": quote})
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("exact words are required, not a placeholder", result.stdout)
+        self.assertEqual((read_ticket("VR-0001", self.tickets_dir), read_audit("VR-0001", self.runs_dir)), before)
+        self.assertEqual(self.record(manager, **{"--quote": "OK, go."}).returncode, 0)
+
     def test_replays_zendesk_replies_to_expected_status(self):
         manager, security = self.sample["approver_replies"]
         first = self.record(manager)
@@ -92,7 +103,8 @@ class RecordApprovalTest(unittest.TestCase):
         manager = self.sample["approver_replies"][0]
         blank = self.record(manager, **{"--quote": "   "})
         self.assertEqual(blank.returncode, 1)
-        self.assertEqual(blank.stdout, "VR-0001: not recorded: the approver's exact words are required\n")
+        self.assertEqual(blank.stdout, "VR-0001: not recorded: the approver's exact words are required, "
+                                       "not a placeholder: '   '\n")
         self.assertEqual([row["step"] for row in read_audit("VR-0001", self.runs_dir)], ["Request received"])
         ticket = read_ticket("VR-0001", self.tickets_dir)
         ticket["approvers"]["manager"]["name"] = manager["approver"]

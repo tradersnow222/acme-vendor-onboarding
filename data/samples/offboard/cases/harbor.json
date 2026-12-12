@@ -1,0 +1,91 @@
+{
+  "vendor_id": "harbor-desk",
+  "request_id": "VO-0002",
+  "path": "offboard",
+  "opened_at": "2026-12-01T08:00:00-08:00",
+  "ask_at": "2026-12-01T09:00:00-08:00",
+  "checkin": {
+    "at": "2026-12-01T10:00:00-08:00",
+    "decision": "disuse",
+    "quote": "Genuine disuse. Customer data has to be deleted."
+  },
+  "fetch_at": "2026-12-15T09:00:00-08:00",
+  "request_at": "2026-12-15T10:00:00-08:00",
+  "pack": {
+    "url": "https://example.com/harbor-desk/legal",
+    "checked_date": "2026-12-01",
+    "fetched_at": "2026-12-01T00:00:00Z",
+    "http_status": "404"
+  },
+  "approvals": [
+    {
+      "role": "business_owner",
+      "at": "2026-12-15T11:00:00-08:00",
+      "decision": "approved",
+      "quote": "Approved to offboard Harbor Desk."
+    },
+    {
+      "role": "finance",
+      "at": "2026-12-15T12:00:00-08:00",
+      "decision": "approved",
+      "quote": "Stop Harbor Desk billing."
+    },
+    {
+      "role": "security",
+      "at": "2026-12-15T13:00:00-08:00",
+      "decision": "approved",
+      "quote": "Revoke SSO and SCIM, then get the deletion certificate."
+    },
+    {
+      "role": "legal",
+      "at": "2026-12-15T14:00:00-08:00",
+      "decision": "approved",
+      "quote": "Send the non-renewal inside the notice window."
+    }
+  ],
+  "teardown": [
+    {
+      "id": "data",
+      "at": "2026-12-15T15:00:00-08:00",
+      "by": "business_owner",
+      "proof": "Exported tickets and verified the vendor deletion certificate.",
+      "certificate": "DEL-2026-1216"
+    },
+    {
+      "id": "access",
+      "at": "2026-12-15T16:00:00-08:00",
+      "by": "security",
+      "proof": "Removed the Harbor Desk SSO app and SCIM push in the identity admin log."
+    },
+    {
+      "id": "notice",
+      "at": "2026-12-15T17:00:00-08:00",
+      "by": "legal",
+      "proof": "Written non-renewal sent to the vendor notice address.",
+      "confirmation_id": "CN-2002",
+      "end_date": "2026-12-20"
+    },
+    {
+      "id": "billing",
+      "at": "2026-12-15T18:00:00-08:00",
+      "by": "finance",
+      "proof": "Card spend for Harbor Desk stopped in the card tool."
+    },
+    {
+      "id": "registry",
+      "at": "2026-12-15T19:00:00-08:00",
+      "by": "finance",
+      "proof": "Marked offboarded on the vendor register.",
+      "savings": 30000
+    }
+  ],
+  "close_at": "2026-12-15T19:30:00-08:00",
+  "expected": {
+    "final_line": "VO-0002: offboarded; savings 30000",
+    "decision": "offboarded",
+    "digest_contains": "realized annual savings $[ASSUMPTION] 30000",
+    "certificate_refused": "data needs a deletion certificate",
+    "access_task": "Revoke SSO, SCIM",
+    "data_task": "Export or archive vendor data and verify a deletion certificate"
+  }
+}

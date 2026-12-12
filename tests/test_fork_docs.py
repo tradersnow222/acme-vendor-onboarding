@@ -12,7 +12,7 @@ class ForkDocsTest(unittest.TestCase):
         lowered = text.lower()
         self.assertNotIn("not affiliated", lowered)
         self.assertNotIn("unofficial", lowered)
-        self.assertIn("VENDOR_ONBOARDING_REPO", text)
+        self.assertIn("VENDOR_MANAGEMENT_REPO", text)
         self.assertIn("CURSOR_API_KEY", text)
         self.assertIn("config/company.json", text)
 

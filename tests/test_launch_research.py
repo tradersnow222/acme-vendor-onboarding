@@ -152,10 +152,10 @@ class LaunchResearchTest(unittest.TestCase):
         self.assertIn("--live", result.stdout)
         self.assertIn(EXAMPLE, result.stdout)
         self.assertIn(f"{EXAMPLE} --live", result.stdout)
-        self.assertIn("VENDOR_ONBOARDING_REPO", result.stdout)
+        self.assertIn("VENDOR_MANAGEMENT_REPO", result.stdout)
 
     def test_repo_defaults_to_origin_without_credentials(self):
-        env = {k: v for k, v in os.environ.items() if k not in ("CURSOR_API_KEY", "VENDOR_ONBOARDING_REPO")}
+        env = {k: v for k, v in os.environ.items() if k not in ("CURSOR_API_KEY", "VENDOR_ONBOARDING_REPO", "VENDOR_MANAGEMENT_REPO")}
         result = self.run_cli("--ticket", "VR-0001", "--tickets-dir", self.dir, env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         with mock.patch.dict(os.environ, env, clear=True):
@@ -164,6 +164,13 @@ class LaunchResearchTest(unittest.TestCase):
         self.assertNotIn("@", url.split("://", 1)[1])
         self.assertIn(url, result.stdout)
         self.assertNotIn("x-access-token", result.stdout + result.stderr)
+
+    def test_repo_env_prefers_new_name_and_falls_back_to_old(self):
+        with mock.patch.dict(os.environ, {"VENDOR_MANAGEMENT_REPO": "https://github.com/example-co/new-name",
+                                          "VENDOR_ONBOARDING_REPO": "https://github.com/example-co/old-name"}, clear=True):
+            self.assertEqual(launch_research.repo_url(), "https://github.com/example-co/new-name")
+        with mock.patch.dict(os.environ, {"VENDOR_ONBOARDING_REPO": "https://github.com/example-co/old-name"}, clear=True):
+            self.assertEqual(launch_research.repo_url(), "https://github.com/example-co/old-name")
 
     def test_normalize_repo_url_strips_credentials_and_git_suffix(self):
         self.assertEqual(
