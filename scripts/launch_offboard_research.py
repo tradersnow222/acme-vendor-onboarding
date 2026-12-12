@@ -75,6 +75,9 @@ def main(argv):
     if not has_offset(args.at):
         print(f"--at needs a UTC offset: {args.at}", file=sys.stderr)
         return 2
+    if ticket.get("closed_at"):
+        print(f"{args.ticket}: not recorded: ticket is closed")
+        return 1
     api_key = os.environ.get("CURSOR_API_KEY")
     if not api_key:
         print(NO_KEY, file=sys.stderr)

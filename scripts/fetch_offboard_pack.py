@@ -1,6 +1,7 @@
 import argparse
 import json
 import sys
+import tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -82,17 +83,23 @@ def main(argv):
     except SensitiveDataError as error:
         return fail(str(error))
     pack_dir = Path(args.packs_dir) / args.ticket
-    pack_dir.mkdir(parents=True, exist_ok=True)
     pack_path = pack_dir / "offboard_pack.json"
     log_path = pack_dir / "fetch_log.csv"
-    pack_path.write_text(json.dumps(pack, indent=2) + "\n")
-    log_path.write_text(fetch_log if fetch_log.endswith("\n") else fetch_log + "\n")
-    result = check_offboard_pack(pack.get("rows") or [], log_path)
+    log_text = fetch_log if fetch_log.endswith("\n") else fetch_log + "\n"
+    with tempfile.TemporaryDirectory() as scratch:
+        scratch_log = Path(scratch) / "fetch_log.csv"
+        scratch_log.write_text(log_text)
+        result = check_offboard_pack(pack.get("rows") or [], scratch_log)
 
     def mutate(ticket):
+        if ticket.get("closed_at"):
+            raise ValueError("ticket is closed")
         require_later(ticket, args.at)
         if not result["passed"] and (ticket["research"].get("pack_check") or {}).get("passed"):
             raise ValueError("pack check FAIL; kept the pack already on the ticket")
+        pack_dir.mkdir(parents=True, exist_ok=True)
+        pack_path.write_text(json.dumps(pack, indent=2) + "\n")
+        log_path.write_text(log_text)
         if not result["passed"]:
             ticket["research"]["pack_check"] = result
             ticket["research"]["status"] = "failed"

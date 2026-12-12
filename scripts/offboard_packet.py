@@ -108,6 +108,10 @@ def build_teardown(vendor, classification):
     ]
 
 
+def teardown_shape(items):
+    return [(item.get("id"), item.get("applicable"), item.get("needs_certificate")) for item in items]
+
+
 def blank_approver(name):
     return {"name": name, "decision": "waiting", "at": None, "conditions": [], "hash": None,
             "requested_at": None, "nudged_at": None}
@@ -423,6 +427,9 @@ def close_gaps(ticket, at):
     overall = overall_decision(ticket["approvers"])
     if overall not in APPROVED:
         return [f"approvals are {overall}"]
+    if teardown_shape(ticket["teardown"]["items"]) != teardown_shape(
+            build_teardown(ticket["vendor"], ticket["classification"])):
+        return ["teardown items do not match the vendor and classification"]
     gaps = []
     for item in ticket["teardown"]["items"]:
         if not item["applicable"] or item_done(item):

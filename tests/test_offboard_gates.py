@@ -269,5 +269,87 @@ class OffboardGateTest(GateBase):
         self.assertEqual(read_ticket("VO-0001", self.tickets)["research"]["agent_id"], None)
 
 
+    def edit_ticket(self, change):
+        path = self.tickets / "VO-0001.json"
+        ticket = json.loads(path.read_text())
+        change(ticket)
+        path.write_text(json.dumps(ticket, indent=2) + "\n")
+
+    def approved_lumen(self):
+        self.open_lumen()
+        self.check_in()
+        self.load_pack(LUMEN["fetch_at"])
+        self.approve()
+
+    def test_re_recorded_checkin_cancels_approvals(self):
+        self.approved_lumen()
+        owner = LUMEN["expected"]["owner"]
+        self.sh("owner_checkin", "--ticket", "VO-0001", "--decision", "disuse", "--by", owner,
+                "--quote", "Still unused. Cancel it.", "--at", "2026-12-15T13:00:00-08:00", *self.dirs)
+        self.assertIn("Approval cancelled", " ".join(row["step"] for row in read_audit("VO-0001", self.runs)))
+        status = self.sh("offboard_status", "--ticket", "VO-0001", "--tickets-dir", str(self.tickets)).stdout
+        self.assertIn("business_owner waiting", status)
+        self.assertIn("finance waiting", status)
+        refused = self.sh("offboard_teardown", "--ticket", "VO-0001", "--close",
+                          "--at", "2026-12-30T09:00:00-08:00", *self.dirs, ok=False)
+        self.assertIn("approvals are waiting", refused.stdout)
+
+    def test_approval_on_a_changed_packet_asks_again(self):
+        self.approved_lumen()
+        self.edit_ticket(lambda ticket: ticket["checkin"].update(quote="Edited after approval."))
+        name = LUMEN["expected"]["owner"]
+        refused = self.sh("offboard_approve", "--ticket", "VO-0001", "--role", "business_owner", "--name", name,
+                          "--decision", "approved", "--quote", "Approved again.",
+                          "--at", "2026-12-15T13:00:00-08:00", *self.dirs, ok=False)
+        self.assertIn("not recorded: packet changed after approval; ask again", refused.stdout)
+        ticket = read_ticket("VO-0001", self.tickets)
+        self.assertEqual(ticket["approvers"]["business_owner"]["decision"], "waiting")
+        self.assertEqual(ticket["approvers"]["finance"]["decision"], "waiting")
+        self.assertIn("Approval cancelled", [row["step"] for row in read_audit("VO-0001", self.runs)])
+
+    def test_closed_ticket_refuses_fetch_and_live_launch(self):
+        self.open_lumen()
+        self.edit_ticket(lambda ticket: ticket.update(closed_at="2026-12-10T09:00:00-08:00", final_decision="exempted"))
+        before = (self.tickets / "VO-0001.json").read_bytes()
+        pack_dir = self.packs / "VO-0001"
+        pack_dir.mkdir(parents=True)
+        (pack_dir / "offboard_pack.json").write_text("KEEP")
+        (pack_dir / "fetch_log.csv").write_text("KEEP")
+        reply = self.base / "reply.md"
+        write_reply(reply, "VO-0001", dict(LUMEN["pack"]))
+        fetched = self.sh("fetch_offboard_pack", "--ticket", "VO-0001", "--reply-file", str(reply),
+                          "--at", "2026-12-15T09:00:00-08:00", "--packs-dir", str(self.packs), *self.dirs, ok=False)
+        self.assertIn("not recorded: ticket is closed", fetched.stdout)
+        self.assertEqual((pack_dir / "offboard_pack.json").read_text(), "KEEP")
+        self.assertEqual((pack_dir / "fetch_log.csv").read_text(), "KEEP")
+        env = {key: value for key, value in os.environ.items() if key != "CURSOR_API_KEY"}
+        env["VENDOR_MANAGEMENT_REPO"] = "https://github.com/example-co/vendor-onboarding"
+        live = run("launch_offboard_research", "--ticket", "VO-0001", "--live",
+                   "--at", "2026-12-15T09:00:00-08:00", *self.dirs, env=env)
+        self.assertEqual(live.returncode, 1, live.stdout + live.stderr)
+        self.assertIn("not recorded: ticket is closed", live.stdout)
+        self.assertEqual((self.tickets / "VO-0001.json").read_bytes(), before)
+
+    def test_close_refuses_a_hand_edited_teardown(self):
+        self.approved_lumen()
+        close = ["offboard_teardown", "--ticket", "VO-0001", "--close", "--at", "2026-12-15T17:00:00-08:00", *self.dirs]
+        original = json.loads((self.tickets / "VO-0001.json").read_text())["teardown"]["items"]
+
+        def drop_all(ticket):
+            ticket["teardown"]["items"] = []
+
+        def switch_off_access(ticket):
+            for item in ticket["teardown"]["items"]:
+                if item["id"] == "access":
+                    item["applicable"] = False
+
+        for tamper in (drop_all, switch_off_access):
+            self.edit_ticket(tamper)
+            refused = self.sh(*close, ok=False)
+            self.assertIn("teardown items do not match", refused.stdout)
+            self.assertIsNone(read_ticket("VO-0001", self.tickets)["closed_at"])
+            self.edit_ticket(lambda ticket: ticket["teardown"].update(items=json.loads(json.dumps(original))))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,7 @@
 .PHONY: help setup validate research route status audit clean test run eval
 
 help:
-	@echo "Vendor onboarding - Available Commands"
+	@echo "Enterprise Vendor Management - Available Commands"
 	@echo ""
 	@echo "  make help       - Show this help message"
 	@echo "  make setup      - Set up project structure"

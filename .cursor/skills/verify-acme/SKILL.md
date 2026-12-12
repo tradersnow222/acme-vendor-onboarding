@@ -1,6 +1,6 @@
 ---
 name: verify-acme
-description: Prove the Acme vendor-onboarding scripts work end to end from the command line, using the samples in data/samples/. Use after any change and before a demo.
+description: Prove the Enterprise Vendor Management scripts work end to end from the command line, using the samples in data/samples/. Use after any change and before a demo.
 ---
 
 # Verify Acme

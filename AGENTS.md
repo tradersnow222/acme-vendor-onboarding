@@ -1,6 +1,6 @@
 # Agent Guidelines
 
-This document provides guidance for AI agents working on the acme-vendor-onboarding repository.
+This document provides guidance for AI agents working on the enterprise-vendor-management repository.
 
 ## Git Workflow
 
@@ -36,7 +36,7 @@ Every change to this repository must follow these strict rules:
 
 ## Repository Purpose
 
-This repository implements a governed vendor onboarding workflow. The company name, approvers, stale-after hours, and the data-sensitivity rule live in `config/company.json`. The file ships with demo values for Acme, a fictional company with synthesized people.
+This repository implements Enterprise Vendor Management, a governed vendor workflow from intake to exit. The company name, approvers, stale-after hours, and the data-sensitivity rule live in `config/company.json`. The file ships with demo values for Acme, a fictional company with synthesized people.
 
 - **Intake**: Collect five required fields from requesters
 - **Research**: Build research packs from public sources via automated cloud agent
@@ -60,4 +60,4 @@ The workflow is built with:
 - **Named person only**: Silence never counts as approval
 - **Audit trail**: Every approval records who, when, what they saw, and cost
 
-These guidelines ensure consistent, reviewable, and secure development of the vendor onboarding automation.
+These guidelines ensure consistent, reviewable, and secure development of Enterprise Vendor Management.
