@@ -2,11 +2,11 @@
 
 One governed record for a vendor's whole life: should we even buy it, who approved it, is it still worth paying for, and how we got out. Scripts decide, named people approve in their own words, and every step lands in an audit log.
 
-Acme is a demo company with synthesized people. The vendor facts come from public pages. Python 3.9 or newer, standard library only, no pip installs.
+Acme is a demo company with synthesized people. Northwind Goods is the fork sample config, also with synthesized people. Vendor facts come from public pages. Python 3.9 or newer, standard library only, no pip installs.
 
 ![Dry run of the real scripts across all four stages: need check, onboard, usage audit and review, offboard](docs/demo/demo.gif)
 
-A real terminal recording of the real scripts, run against the fork sample config (Northwind Goods). Nothing is sent, no API key is read, and it costs nothing. Recording script: [`docs/demo/record-demo.sh`](docs/demo/record-demo.sh).
+A real terminal recording of the real scripts, run against the fork sample config. Nothing is sent, no API key is read, and it costs nothing. Recording script: [`docs/demo/record-demo.sh`](docs/demo/record-demo.sh).
 
 ## The lifecycle in four stages
 
@@ -291,7 +291,7 @@ For an Enterprise Vendor Management bot, call these scripts and show their text.
 
 Later, and not in this version: choosing a cheaper or stronger research model by tier (today `--model` is set per run), extra intake questions that depend on the tier (today every request gets the same 11), a hash-chained audit file, a business-day calendar, a live sanctions pull, reading scope out of the research pack, a fourth tier, a formal waiver, near-threshold sampling, and SIG/CAIQ tracking.
 
-Also not built: a connector to Jira or ServiceNow, a way to reassign the business owner on an onboarding ticket, and an onboarding ticket created from anything other than a sample file in `data/samples/`. Unused-vendor tickets are opened from a usage file instead, as described above.
+Also not built: a connector to Jira or ServiceNow, a way to reassign the business owner on an onboarding ticket, and a command that turns a fresh request or live intake answers straight into an onboarding ticket (today a ticket is created from a sample name, so for another vendor you copy a file in `data/samples/`, keep the same JSON shape, and pass its short name to `python3 -m scripts.ticket`, as described above). Unused-vendor tickets are opened from a usage file instead, as described above.
 
 </details>
 
