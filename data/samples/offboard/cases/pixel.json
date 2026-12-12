@@ -1,0 +1,11 @@
+{
+  "vendor_id": "pixel-board",
+  "request_id": "VO-0003",
+  "path": "rightsize",
+  "opened_at": "2026-12-01T08:00:00-08:00",
+  "expected": {
+    "final_line": "VO-0003: not recorded: cannot close: recommendation is rightsize",
+    "request_refused": "cannot request approvals: recommendation is rightsize",
+    "decision": "waiting"
+  }
+}

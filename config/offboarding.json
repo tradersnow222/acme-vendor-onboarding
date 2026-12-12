@@ -1,0 +1,24 @@
+{
+  "note": "Thresholds and routes for unused-vendor offboarding. Approver names are read from the company config (VENDOR_ONBOARDING_CONFIG or config/company.json). This file names roles only. The business owner name comes from the usage record when that owner is active. When the owner is departed or unassigned, the business owner approver is the company role in orphan_owner_role.",
+  "thresholds": {
+    "dormant_active_users": 0,
+    "dormant_days": 60,
+    "underused_seat_percent": 15,
+    "underused_days": 90,
+    "renewal_notice_days": 45,
+    "grace_days": 14,
+    "stale_after_hours": 20,
+    "max_followup_rounds": 2
+  },
+  "routes": {
+    "standard": ["business_owner", "finance"],
+    "high_risk": ["business_owner", "finance", "security", "legal"]
+  },
+  "company_roles": {
+    "finance": "finance",
+    "security": "security",
+    "legal": "legal"
+  },
+  "orphan_owner_role": "manager",
+  "exemption_kinds": ["seasonal", "compliance", "archive"]
+}

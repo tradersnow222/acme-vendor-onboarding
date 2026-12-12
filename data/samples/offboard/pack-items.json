@@ -1,0 +1,13 @@
+{
+  "status": "not_found",
+  "value": "not found",
+  "label": "PUBLIC",
+  "items": [
+    {"id": "C1", "item": "Cancellation terms"},
+    {"id": "C2", "item": "Notice window"},
+    {"id": "C3", "item": "Data export"},
+    {"id": "C4", "item": "Retention and deletion"},
+    {"id": "C5", "item": "SSO, SCIM, OAuth, and API teardown"},
+    {"id": "C6", "item": "Billing and card cancellation"}
+  ]
+}

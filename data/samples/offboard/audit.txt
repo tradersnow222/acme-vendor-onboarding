@@ -1,0 +1,47 @@
+Acme unused-vendor audit as of 2026-12-01 [SYNTHESIZED]
+vendors: 6; recoverable annual savings $[ASSUMPTION] 48720; upcoming notice deadlines: 2
+
+1. Harbor Desk | VO-0002 | offboard_high_risk
+   flags: dormant, severely_underused, renewal_notice_risk
+   spend: $2500/mo, $30000/yr [ASSUMPTION]; recoverable $30000 [ASSUMPTION]
+   idle: 108 days; seats: 0/40 (0%)
+   notice deadline: 2026-11-20 past due
+   route: business_owner, finance, security, legal
+
+2. Pixel Board | VO-0003 | rightsize
+   flags: severely_underused
+   spend: $900/mo, $10800/yr [ASSUMPTION]; recoverable $9720 [ASSUMPTION]
+   idle: 11 days; seats: 4/40 (10%)
+   notice deadline: 2027-01-30 later
+   route: none
+
+3. Lumen Notes | VO-0001 | offboard_standard
+   flags: dormant, severely_underused
+   spend: $400/mo, $4800/yr [ASSUMPTION]; recoverable $4800 [ASSUMPTION]
+   idle: 122 days; seats: 0/20 (0%)
+   notice deadline: 2027-05-02 later
+   route: business_owner, finance
+
+4. North Archive | VO-0004 | offboard_standard
+   flags: dormant, severely_underused
+   spend: $200/mo, $2400/yr [ASSUMPTION]; recoverable $2400 [ASSUMPTION]
+   idle: 183 days; seats: 0/5 (0%)
+   notice deadline: 2027-03-02 later
+   route: business_owner, finance
+
+5. Orphan Ledger | VO-0005 | offboard_standard
+   flags: orphaned
+   spend: $100/mo, $1200/yr [ASSUMPTION]; recoverable $1200 [ASSUMPTION]
+   idle: 1 day; seats: 10/10 (100%)
+   notice deadline: 2027-07-02 later
+   route: business_owner, finance
+
+6. Echo Tasks | VO-0006 | offboard_standard
+   flags: duplicate
+   spend: $50/mo, $600/yr [ASSUMPTION]; recoverable $600 [ASSUMPTION]
+   idle: 3 days; seats: 2/10 (20%)
+   notice deadline: 2027-01-02 upcoming
+   route: business_owner, finance
+
+notice: Harbor Desk 2026-11-20 past due
+notice: Echo Tasks 2027-01-02 upcoming
