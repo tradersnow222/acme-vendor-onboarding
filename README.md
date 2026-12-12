@@ -1,4 +1,4 @@
-# Acme vendor onboarding
+# Enterprise Vendor Management
 
 A vendor request goes in by chat or email, and weeks later nobody can say who approved it or what they read. This keeps one record from the first ask to the exit, and it gets more careful as the vendor gets riskier.
 
@@ -119,7 +119,7 @@ That is the exit case on sample `zendesk`.
 
 <details><summary>Set it up for your company</summary>
 
-A company can fork this repo and run vendor onboarding on its own machine: check intake, open a ticket, launch a research pack, route an approval, and record the decision. The same scripts then record access, a review, and an exit. No extra services. Python 3.9 or newer and the standard library only.
+A company can fork this repo and run Enterprise Vendor Management on its own machine: check intake, open a ticket, launch a research pack, route an approval, and record the decision. The same scripts then record access, a review, and an exit. No extra services. Python 3.9 or newer and the standard library only.
 
 ### Quickstart
 
@@ -303,7 +303,7 @@ Thresholds and routes are in `config/offboarding.json`. In the demo, dormant mea
 
 `python3 -m scripts.offboard_run lumen` replays the dormant sample through those commands. `harbor` is the high-risk sample, `pixel` is rightsizing, and `north` is the seasonal exemption. The samples are synthesized and live in `data/samples/offboard/`. Commands and the rules the scripts enforce are in [docs/offboarding.md](docs/offboarding.md).
 
-For an Enterprise Vendor Onboarding bot, call these scripts and show their text. Ask the check-in question the script prints, play the route back before opening a ticket, and pass a person's exact words to `owner_checkin` and `offboard_approve`. Do not classify a vendor, pick an approver, mark a teardown proof, or close a ticket.
+For an Enterprise Vendor Management bot, call these scripts and show their text. Ask the check-in question the script prints, play the route back before opening a ticket, and pass a person's exact words to `owner_checkin` and `offboard_approve`. Do not classify a vendor, pick an approver, mark a teardown proof, or close a ticket.
 
 </details>
 

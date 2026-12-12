@@ -1,8 +1,8 @@
-# Acme Vendor Onboarding Automation
+# Enterprise Vendor Management Automation
 
 This is the original demo writeup. Acme is a demo company with synthesized people. A forking company should start with [README.md](README.md).
 
-Governed workflow for vendor onboarding: intake → research pack → approval routing. Built with Grok Bot and Grok Build (Cursor), using public and synthesized data only.
+Enterprise Vendor Management is a governed workflow: intake → research pack → approval routing. Built with Grok Bot and Grok Build (Cursor), using public and synthesized data only.
 
 ---
 
@@ -68,7 +68,7 @@ SCRIPT = code decides, MODEL = AI, PERSON = human decides
 
 ```mermaid
 flowchart TD
-    A[Requester] -->|message| B[Grok Bot<br/>Acme Vendors]
+    A[Requester] -->|message| B[Grok Bot<br/>Enterprise Vendor Management]
     B -->|validate fields| C[scripts/intake_check.py<br/>SCRIPT]
     C -->|complete| D[scripts/ticket.py<br/>SCRIPT]
     D -->|launch research| E[scripts/launch_research.py<br/>SCRIPT]
@@ -277,7 +277,7 @@ Approval sits in the middle. Someone still has to record what the vendor can rea
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| **Grok Bot intake** | Live | Acme Vendors bot; `make run` replays sample messages |
+| **Grok Bot intake** | Live | Enterprise Vendor Management bot; `make run` replays sample messages |
 | **Field validation** | Live | `scripts/intake_check.py`, runs locally |
 | **Follow-up picker** | Live | `scripts/followup.py`, runs locally |
 | **Research pack template** | Live | `templates/research_pack.json` (R1-R11) |
